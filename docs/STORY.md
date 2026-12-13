@@ -1,6 +1,6 @@
 # How we got here
 
-*Written by Preston "Redbeardz" Miller, Oklahoma City. Built together with my Linux assistant.*
+*Written by DaddyRedbeardz, Oklahoma City. Built together with my Linux assistant.*
 
 ## The problem: cats on the keyboard
 
@@ -63,4 +63,4 @@ Then I got greedy. I wanted it to notice the cats by itself, so now it can spot 
 
 My wife wants to use it, and my family should be able to get it too. The easiest way to hand it to my family, and to anyone else with cats and a laptop, is a GitHub page with an installer and plain-English instructions. So here it is. If you use it, I'd love to hear how your cats take it.
 
-— Preston (Redbeardz)
+— DaddyRedbeardz

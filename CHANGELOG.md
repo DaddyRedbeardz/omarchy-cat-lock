@@ -1,7 +1,10 @@
 # Changelog
 
+## 3.7.1
+- The settings window now says "Shows the Catlock screensaver while the keyboard is locked." with no name in it. Elsewhere in the repo (README, story, changelog), the author is referred to as DaddyRedbeardz.
+
 ## 3.7.0
-- **Preston's Catlock screensaver bundled.** "Screensaver while locked" now shows Preston's own screensaver: a "catlock" wordmark with Omarchy-style effects and a pixel cat that ages through 7 stages with the lock time. It is copied into `plugin/screensavers/catlock/` and installed with the plugin, so one download covers everything. It runs without taking keyboard focus, and starts at the real lock time.
+- **DaddyRedbeardz's Catlock screensaver bundled.** "Screensaver while locked" now shows DaddyRedbeardz's own screensaver: a "catlock" wordmark with Omarchy-style effects and a pixel cat that ages through 7 stages with the lock time. It is copied into `plugin/screensavers/catlock/` and installed with the plugin, so one download covers everything. It runs without taking keyboard focus, and starts at the real lock time.
 - Order of choice: a personal `~/.config/omarchy/plugins/cat-lock/screensaver.txt` if present, otherwise the bundled Catlock screensaver, otherwise `omarchy-launch-screensaver`.
 - New: `cat-lock-screensaver preview [seconds] [minutes]` shows it briefly without locking.
 

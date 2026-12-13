@@ -5,7 +5,7 @@
 #   cat-lock-screensaver preview [seconds] [minutes]   show it briefly without locking (default 8 s)
 # What it shows, in order:
 #   1. ~/.config/omarchy/plugins/cat-lock/screensaver.txt, if you saved one (Omarchy's built-in screensaver)
-#   2. Preston's Catlock screensaver, bundled in plugin/screensavers/catlock (aging pixel cat + wordmark)
+#   2. The bundled Catlock screensaver in plugin/screensavers/catlock (aging pixel cat + wordmark)
 #   3. omarchy-launch-screensaver as set up on this computer
 # Never changes screensaver settings. The keyboard stays locked: the lock daemon grabs it, c-a-t still unlocks.
 set -u
