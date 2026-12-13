@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.7.5
+- **New Catlock logo.** The logo is now a single shape that is both a padlock and a cat: the lock body is a cat face, with the ears as its top corners, the shackle between them, eyes, and a diamond nose that is the keyhole. It is drawn in the Catlock screensaver's palette (deep teal face, cyan-to-teal shackle, pale gold eyes, cyan keyhole) on the dark badge, so it reads on light and dark themes. It is original artwork for this project (CC0). It replaces the earlier logo in the settings window header, the app icon (hicolor icons and the Cat Lock Settings launcher entry), the settings window's title bar, and the README header. The top-bar cat button is unchanged.
+
 ## 3.7.4
 - **Clear wording: while the Catlock screensaver is on, the only way to unlock is typing c-a-t.** The touchpad and clicks do nothing, and the cat icon can't be reached under the screensaver. The settings window captions, the bar tooltip while locked, the README, the story and the changelog now say this. No wording suggests the touchpad hides or dismisses the screensaver.
 - **Hint on the screensaver.** The bundled Catlock screensaver now always shows a small line near the bottom: "Keyboard locked · Type c-a-t to unlock". It takes no keyboard focus.

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "cat-lock",
   "name": "Cat lock",
-  "version": "3.7.4",
+  "version": "3.7.5",
   "author": "omarchy-cat-lock contributors",
   "license": "MIT",
   "description": "Top-bar cat button that locks the laptop's built-in keyboard so cats can't type. Left click locks/unlocks, right click opens a short menu and the Cat Lock Settings window (styles, sounds and voices, lock wallpaper, paw auto-detect).",
