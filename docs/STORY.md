@@ -59,6 +59,8 @@ The baby came out too small at first, so it got bigger. Then I asked for one mor
 
 Then I got greedy. I wanted it to notice the cats by itself, so now it can spot a paw on the keys and lock before they type a novel. I wanted it to say something, so it can go "pssst," or say "Oh great, it's the cat again." And I wanted something nice on the screen while it's locked, so there's a little kitten that slowly grows up into a big chonky cat and finally a legendary old cat with a gray beard if the lock stays on long enough. All of that made the menu way too long, so the menu is short again and everything else lives in a Cat Lock Settings window.
 
+Later the screen while locked became my own **Catlock screensaver**, which stays up the whole time the keyboard is locked. While it's showing, the only way to unlock is typing **c-a-t**: the touchpad and clicks do nothing, and the cat icon can't be reached under the screensaver. Since 3.7.4 the screensaver says so itself, with a small line near the bottom: "Keyboard locked · Type c-a-t to unlock".
+
 ## Why it's on GitHub
 
 My wife wants to use it, and my family should be able to get it too. The easiest way to hand it to my family, and to anyone else with cats and a laptop, is a GitHub page with an installer and plain-English instructions. So here it is. If you use it, I'd love to hear how your cats take it.

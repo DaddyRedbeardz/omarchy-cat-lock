@@ -1,7 +1,12 @@
 # Changelog
 
+## 3.7.4
+- **Clear wording: while the Catlock screensaver is on, the only way to unlock is typing c-a-t.** The touchpad and clicks do nothing, and the cat icon can't be reached under the screensaver. The settings window captions, the bar tooltip while locked, the README, the story and the changelog now say this. No wording suggests the touchpad hides or dismisses the screensaver.
+- **Hint on the screensaver.** The bundled Catlock screensaver now always shows a small line near the bottom: "Keyboard locked · Type c-a-t to unlock". It takes no keyboard focus.
+- **Lock notice.** When "Screensaver while locked" is on, the lock notice says "Type c-a-t to unlock the keyboard and close the screensaver." Otherwise it is unchanged.
+
 ## 3.7.3
-- **Screensaver stays up while locked.** The Catlock screensaver no longer disappears when the touchpad moves, is clicked or scrolled. It ignores and swallows pointer input, so nothing underneath gets clicked either. It stays up until the keyboard is unlocked (for example by typing c-a-t), and closes promptly on unlock. It still takes no keyboard focus, so c-a-t keeps working.
+- **Screensaver stays up while locked.** The Catlock screensaver no longer disappears when the touchpad moves, is clicked or scrolled. It ignores and swallows pointer input, so nothing underneath gets clicked either. It stays up until the keyboard is unlocked by typing c-a-t, and closes promptly on unlock. It still takes no keyboard focus, so c-a-t keeps working.
 - **Keep-alive, Catlock screensaver only.** If the Catlock screensaver closes for any other reason while still locked (a crash, or something killing it), the watcher brings it back after 3 seconds, then with a doubling delay (6, 12, ... up to 60 seconds), and at most 8 times per lock.
 - **Omarchy's own screensaver is never touched.** Earlier versions could fall back to `~/.config/omarchy/plugins/cat-lock/screensaver.txt` shown with Omarchy's screensaver binary, or to `omarchy-launch-screensaver`, and looked for any running screensaver with `pgrep`. Those fallbacks and checks are removed: cat lock now only starts and stops the bundled Catlock screensaver process it started itself. While the keyboard is unlocked, your regular screensaver works exactly as Omarchy set it up. Screensaver settings are not changed.
 - The settings window caption no longer says "Move the touchpad to hide it"; it says the screensaver stays up until the keyboard is unlocked by typing c-a-t.

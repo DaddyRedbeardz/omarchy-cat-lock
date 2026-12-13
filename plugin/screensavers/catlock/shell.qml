@@ -108,6 +108,20 @@ ShellRoot {
         }
       }
 
+      // cat-lock 3.7.4: persistent hint. The screensaver takes no keyboard focus, so c-a-t still unlocks.
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Math.round(parent.height * 0.045)
+        text: "Keyboard locked  ·  Type c-a-t to unlock"
+        textFormat: Text.PlainText
+        color: activeTheme.foreground
+        opacity: 0.85
+        font.family: "JetBrainsMono Nerd Font"
+        font.pixelSize: Math.max(14, Math.round(parent.height * 0.02))
+        font.letterSpacing: 1.2
+      }
+
       // cat-lock 3.7.3: pointer motion, clicks and scrolls never dismiss the screensaver.
       // The MouseArea swallows them, so a cat on the touchpad can't click anything underneath.
       MouseArea {

@@ -285,7 +285,7 @@ BarWidget {
     revealHost: root
     dimmed: !root.locked
     useActiveColor: false
-    tooltipText: (root.locked ? "Cat lock: on (click to unlock)" : "Cat lock: off (click to lock)") + "  ·  right-click: cat style"
+    tooltipText: (root.locked ? (root.screensaverOn ? "Cat lock: on (type c-a-t to unlock)" : "Cat lock: on (click to unlock)") : "Cat lock: off (click to lock)") + "  ·  right-click: cat style"
     onPressed: function(buttonCode) {
       if (buttonCode === Qt.RightButton) root.pickStyle()
       else if (buttonCode === Qt.LeftButton) root.toggle()
@@ -741,7 +741,7 @@ BarWidget {
             font.family: Style.font.family; font.pixelSize: Style.font.title; font.bold: true
           }
         }
-        Caption { width: parent.width; text: "Left-click the cat (or press " + root.lockShortcut + ") to lock. Type c-a-t or click the cat to unlock." }
+        Caption { width: parent.width; text: "Left-click the cat (or press " + root.lockShortcut + ") to lock. Type c-a-t or click the cat to unlock. While the Catlock screensaver is on, the only way to unlock is typing c-a-t." }
 
         SectionTitle { text: "Style" }
         Flow {
@@ -801,7 +801,7 @@ BarWidget {
         }
 
         SectionTitle { text: "Screensaver while locked" }
-        Caption { width: parent.width; text: "Shows the Catlock screensaver while the keyboard is locked: a \"catlock\" wordmark and a small pixel cat that grows older the longer the lock lasts. It stays up until the keyboard is unlocked by typing c-a-t; moving or clicking the touchpad does not hide it." }
+        Caption { width: parent.width; text: "Shows the Catlock screensaver while the keyboard is locked: a \"catlock\" wordmark and a small pixel cat that grows older the longer the lock lasts. It stays up the whole time the keyboard is locked. While the Catlock screensaver is on, the only way to unlock is typing c-a-t: the touchpad and clicks do nothing, and the cat icon can't be reached under the screensaver." }
         ChipRow {
           Chip { label: "Off"; on: !root.screensaverOn; onClicked: root.setKey("screensaver", "off") }
           Chip { label: "On"; on: root.screensaverOn; onClicked: root.setKey("screensaver", "on") }

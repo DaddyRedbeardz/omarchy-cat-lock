@@ -36,6 +36,8 @@ notify() { notify-send -a "Cat lock" -t 5000 "$1" "${2:-}" >/dev/null 2>&1 & }
 
 NOTICE_TITLE="Cat mode on: keyboard locked"
 NOTICE_BODY="Type c-a-t or click the cat icon to unlock the keyboard."
+# 3.7.4: with the Catlock screensaver on, the screen is covered, so c-a-t is the only way out.
+[[ "$(cat "$DIR/screensaver" 2>/dev/null)" == on ]] && NOTICE_BODY="Type c-a-t to unlock the keyboard and close the screensaver."
 NOTICE_MATCH="Cat mode on"     # matches this title and the older "Cat mode on 🐱"
 
 # One persistent notice (no timeout) while the lock is on. Omarchy's notification
