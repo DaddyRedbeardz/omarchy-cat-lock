@@ -1,0 +1,41 @@
+#!/bin/bash
+# cat-lock-sound: play the cat lock's sounds and voice clips (all off by default).
+#   cat-lock-sound lock | unlock | detect
+#   cat-lock-sound preview-sound <id> | preview-voice <id> | preview-phrase <lock|unlock> <id>
+# Plays through the default output with pw-play (or paplay). Never changes audio settings.
+set -u
+AUDIO="${CAT_LOCK_AUDIO:-$HOME/.config/omarchy/plugins/cat-lock/audio}"
+DIR="${XDG_STATE_HOME:-$HOME/.local/state}/cat-lock"
+get() { local v; v=$(cat "$DIR/$1" 2>/dev/null); echo "${v:-$2}"; }
+play() { [[ -f $1 ]] || return 0; if command -v pw-play >/dev/null; then pw-play "$1" 2>/dev/null; else paplay "$1" 2>/dev/null; fi; }
+category() { case "$(get style classic)" in parrot) echo bird ;; lizard) echo reptile ;; baby) echo kid ;; *) echo cat ;; esac; }
+clip() { # voice, phrase id
+  local p=$2; [[ $p == oh-great ]] && p="oh-great-$(category)"
+  echo "$AUDIO/voices/$1/$p.ogg"
+}
+# The bar runs one copy per screen: play each event once.
+once() {
+  exec 9>"$DIR/.sound.lock"; flock -n 9 || exit 0
+  local f="$DIR/.sound-last" now; now=$(date +%s)
+  [[ "$(cat "$f" 2>/dev/null)" == "$1 $now" || "$(cat "$f" 2>/dev/null)" == "$1 $((now - 1))" ]] && exit 0
+  echo "$1 $now" > "$f"
+}
+mkdir -p "$DIR"
+case "${1:-}" in
+  lock)
+    once lock
+    s=$(get sound off); [[ $s != off && ! -f $DIR/.detected ]] && play "$AUDIO/sounds/$s.ogg"; rm -f "$DIR/.detected"
+    v=$(get voice off); p=$(get lockphrase hello-kitty)
+    [[ $v != off && $p != off ]] && play "$(clip "$v" "$p")" ;;
+  unlock)
+    once unlock
+    v=$(get voice off); p=$(get unlockphrase goodbye-kitty)
+    [[ $v != off && $p != off ]] && play "$(clip "$v" "$p")" ;;
+  detect)
+    once detect; : > "$DIR/.detected"     # the lock that follows skips its sound (no double)
+    s=$(get sound off); [[ $s != off ]] && play "$AUDIO/sounds/$s.ogg" ;;
+  preview-sound) [[ ${2:-off} != off ]] && timeout 3 bash -c "$(declare -f play); play '$AUDIO/sounds/$2.ogg'" ;;
+  preview-voice) v=${2:-off}; [[ $v != off ]] && play "$(clip "$v" "$(get lockphrase hello-kitty | sed 's/^off$/hello-kitty/')")" ;;
+  preview-phrase) v=$(get voice off); [[ $v == off ]] && v=ada; [[ ${3:-off} != off ]] && play "$(clip "$v" "$3")" ;;
+  *) echo "usage: cat-lock-sound lock|unlock|detect|preview-sound <id>|preview-voice <id>|preview-phrase <lock|unlock> <id>" >&2; exit 2 ;;
+esac

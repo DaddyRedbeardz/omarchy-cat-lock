@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.6.0
+- **Hide until hover** (replaces 3.5's "Only when locked", which made the icon vanish completely). The cat now joins Omarchy's own hidden-indicator reveal: while unlocked it tucks away with the hidden indicators and appears (dimmed, clickable, right-clickable) when you hover them; while locked it stays on the bar. A saved "locked" value is read as hover.
+- **Short right-click menu:** style (expandable), quick toggles for Auto-detect, Sounds & voice and Lock wallpaper, **Cat Lock Settings…** and the "Lock: Super + Alt + C" hint.
+- **Cat Lock Settings window:** a normal floating window in the theme colors with Style + Outline, Sounds & voices (click to preview), Lock wallpaper (with previews), Auto-detect (with sensitivity) and Icon visibility. The installer adds a floating rule for it next to the shortcut in bindings.lua.
+- **Auto-detect paws** (off by default): `cat-lock-paws` watches the built-in keyboard while unlocked and runs the normal lock when it sees a paw. Rules modeled on pawsense (MIT); Low / Normal / High sensitivity; `--watch` dry run; unit tests in `tests/test_paws.py`.
+- **Shoo sounds** (off by default): hiss, pssst, harmonica, tsk tsk, chime, synthesized (CC0), moderate volume.
+- **Voices** (off by default): lock and unlock phrases in four Piper voices (Ada and Cori public domain, Robin and Sam CC BY 4.0). "Oh great, it's the ___ again" says the cat / the bird / the reptile / the kid to match your icon.
+- **Lock wallpaper** (off by default): Aging cat (kitten → cat → chonky → legendary old cat with a gray beard → ancient), Cat nap, Night sky, Plain. Calm, theme colored; touchpad or click hides it, the keyboard stays locked.
+- New: `cat-lock-sound`, `cat-lock-style set|get`, `omarchy-shell cat-lock settings` and `wallpaperPreview`.
+
 ## 3.5.0
 - Three new styles after the cats, under a new menu heading, "More button pressin' friends": **Parrot** (green with a red head and blue wing), **Lizard** (green, side profile) and **Baby** (the 👶 emoji). One version each, with the same Off / White / Black outline and dim / solid states as the cats. 15 styles in all.
 - `cat-lock-style` accepts `parrot`, `lizard` and `baby`.

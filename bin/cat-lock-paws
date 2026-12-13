@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""cat-lock-paws: notice a cat on the keyboard and lock it (auto-detect, off by default).
+
+While the keyboard is unlocked it reads (never grabs) the built-in keyboard's key events, in
+memory only (nothing is logged or saved), and runs a small paw detector. When it sees a paw it
+plays the detect sound and runs the normal lock path, "cat-lock on". While locked it gets no
+events (the lock grabs the keyboard), so it simply waits.
+
+  cat-lock-paws            run (started by the bar when Auto-detect is on)
+  cat-lock-paws --watch    dry run: print detections, never lock
+
+The rules are modeled on pawsense by Joey Vigil (MIT, https://github.com/joeyvigil/pawsense),
+reimplemented here:
+  press    2+ adjacent keys landing within 60 ms, both still down at 300 ms
+  cluster  3+ keys within 400 ms, all held, inside a box 1 row tall and 2.5 columns wide
+  chord    4+ non-modifier keys held at once
+  sit      3+ non-modifier keys (not arrows, space or backspace) pinned for 2.5 s
+Modifiers (Shift, Ctrl, Alt, Super, Caps Lock) never count. Low / High sensitivity shift the
+thresholds (see SENS).
+"""
+import os, select, struct, subprocess, sys, time
+
+EVT = struct.Struct('llHHi')
+EV_KEY = 1
+MODIFIERS = {29, 97, 42, 54, 56, 100, 125, 126, 58}
+HOLDABLE = {103, 105, 106, 108, 57, 14}              # arrows, space, backspace (held on purpose)
+
+def _layout():
+    """Key code -> (row, column) on a standard staggered laptop keyboard."""
+    pos = {}
+    rows = [(0, 1.0, list(range(2, 14))),          # 1..0 - =
+            (1, 1.5, list(range(16, 28))),         # q..p [ ]
+            (2, 1.75, list(range(30, 41))),        # a..l ; '
+            (3, 2.25, list(range(44, 54)))]        # z..m , . /
+    for r, start, codes in rows:
+        for i, c in enumerate(codes): pos[c] = (r, start + i)
+    pos[57] = (4, 6.0)                             # space (middle)
+    return pos
+POS = _layout()
+
+SENS = {
+    #            press: window, hold, keys     cluster: keys, window, hold, cols   chord  sit: keys, time
+    'low':    dict(pw=0.040, ph=0.45, pk=3,    ck=4, cw=0.40, ch=0.25, cc=2.5,     chord=5, sk=4, st=4.0),
+    'normal': dict(pw=0.060, ph=0.30, pk=2,    ck=3, cw=0.40, ch=0.15, cc=2.5,     chord=4, sk=3, st=2.5),
+    'high':   dict(pw=0.090, ph=0.25, pk=2,    ck=3, cw=0.50, ch=0.12, cc=3.0,     chord=4, sk=3, st=1.8),
+}
+
+def adjacent(a, b):
+    pa, pb = POS.get(a), POS.get(b)
+    if not pa or not pb: return False
+    return abs(pa[0] - pb[0]) <= 1 and abs(pa[1] - pb[1]) <= 1.5
+
+class Detector:
+    def __init__(self, sensitivity='normal'):
+        self.set_sensitivity(sensitivity); self.down = {}
+
+    def set_sensitivity(self, s): self.p = SENS.get(s, SENS['normal'])
+
+    def reset(self): self.down.clear()
+
+    def feed(self, t, code, value):
+        """value 1 press, 0 release, 2 auto-repeat. Returns a rule name or None."""
+        if value == 1: self.down.setdefault(code, t)
+        elif value == 0: self.down.pop(code, None)
+        return self.check(t)
+
+    def check(self, now):
+        p = self.p
+        held = {c: t for c, t in self.down.items() if c not in MODIFIERS}
+        if not held: return None
+        items = sorted(held.items(), key=lambda kv: kv[1])
+        # chord: many keys held at once (a short debounce so a fast roll can't count)
+        if len(items) >= p['chord'] and now - items[p['chord'] - 1][1] >= 0.12: return 'chord'
+        # sit: keys pinned down for a long time
+        pinned = [c for c, t in items if c not in HOLDABLE and now - t >= p['st']]
+        if len(pinned) >= p['sk']: return 'sit'
+        # press: adjacent keys landing together and staying down
+        for i in range(len(items)):
+            group = [items[i]]
+            for j in range(len(items)):
+                if j != i and 0 <= items[j][1] - items[i][1] <= p['pw'] and adjacent(items[i][0], items[j][0]):
+                    group.append(items[j])
+            if len(group) >= p['pk'] and now - max(t for _, t in group) >= p['ph']: return 'press'
+        # cluster: several keys landing close in time, all held, in a small patch
+        for i in range(len(items)):
+            win = [kv for kv in items if 0 <= kv[1] - items[i][1] <= p['cw'] and kv[0] in POS]
+            if len(win) < p['ck']: continue
+            rows = [POS[c][0] for c, _ in win]; cols = [POS[c][1] for c, _ in win]
+            if max(rows) - min(rows) <= 1 and max(cols) - min(cols) <= p['cc'] and now - max(t for _, t in win) >= p['ch']:
+                return 'cluster'
+        return None
+
+# --- the watcher ------------------------------------------------------------------------
+HOME = os.path.expanduser('~')
+STATE = os.path.join(os.environ.get('XDG_STATE_HOME', HOME + '/.local/state'), 'cat-lock')
+BIN = os.path.dirname(os.path.realpath(__file__))
+
+def setting(name, default):
+    try: return open(os.path.join(STATE, name)).read().strip() or default
+    except OSError: return default
+
+def keyboards():
+    try:
+        out = subprocess.run([BIN + '/cat-lock-daemon', '--check'], capture_output=True, text=True, timeout=5).stdout
+    except Exception: return []
+    return [l.split()[0] for l in out.splitlines() if l.endswith(' readable')]
+
+def locked():
+    try: return subprocess.run([BIN + '/cat-lock', 'status'], capture_output=True, text=True, timeout=5).stdout.strip() == 'locked'
+    except Exception: return False
+
+def main():
+    dry = '--watch' in sys.argv
+    det = Detector(setting('sensitivity', 'normal'))
+    fds, last_scan = {}, 0.0
+    log = lambda *a: print('cat-lock-paws:', *a, file=sys.stderr if not dry else sys.stdout, flush=True)
+    log('watching (dry run, will not lock)' if dry else 'watching')
+    while True:
+        now = time.time()
+        if now - last_scan > 5:
+            last_scan = now
+            det.set_sensitivity(setting('sensitivity', 'normal'))
+            want = set(keyboards())
+            for fd, path in list(fds.items()):
+                if path not in want: os.close(fd); fds.pop(fd)
+            for path in want - set(fds.values()):
+                try: fds[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
+                except OSError as e: log('cannot read', path, e)
+        r, _, _ = select.select(list(fds), [], [], 0.05 if det.down else 1.0)
+        hit = None
+        for fd in r:
+            try: data = os.read(fd, EVT.size * 64)
+            except OSError:
+                os.close(fd); fds.pop(fd, None); continue
+            for off in range(0, len(data) - EVT.size + 1, EVT.size):
+                sec, usec, etype, code, value = EVT.unpack_from(data, off)
+                if etype == EV_KEY: hit = det.feed(sec + usec / 1e6, code, value) or hit
+        if not hit and det.down: hit = det.check(time.time())
+        if hit:
+            names = ','.join(str(c) for c in sorted(det.down))
+            det.reset()
+            if dry:
+                log('paw detected (%s rule), keys %s; would lock now' % (hit, names)); continue
+            if locked(): continue
+            log('paw detected (%s rule), locking' % hit)
+            subprocess.Popen([BIN + '/cat-lock-sound', 'detect'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run([BIN + '/cat-lock', 'on'])
+            time.sleep(1.0)
+            while locked(): time.sleep(1.0)
+            for fd in list(fds): os.close(fd)
+            fds.clear(); last_scan = 0; det.reset()
+
+if __name__ == '__main__':
+    try: main()
+    except KeyboardInterrupt: pass

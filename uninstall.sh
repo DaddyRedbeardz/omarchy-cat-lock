@@ -3,8 +3,9 @@
 set -uo pipefail
 "$HOME/.local/bin/cat-lock" off >/dev/null 2>&1 || true
 omarchy-plugin-disable cat-lock >/dev/null 2>&1 || true
+systemctl --user stop cat-lock-paws 2>/dev/null || true
 rm -rf "$HOME/.config/omarchy/plugins/cat-lock"
-rm -f "$HOME/.local/bin/cat-lock" "$HOME/.local/bin/cat-lock-daemon" "$HOME/.local/bin/cat-lock-daemon.new" "$HOME/.local/bin/cat-lock-style"
+rm -f "$HOME/.local/bin/cat-lock" "$HOME/.local/bin/cat-lock-daemon" "$HOME/.local/bin/cat-lock-daemon.new" "$HOME/.local/bin/cat-lock-style" "$HOME/.local/bin/cat-lock-sound" "$HOME/.local/bin/cat-lock-paws"
 BINDINGS="$HOME/.config/hypr/bindings.lua"
 if [[ -f $BINDINGS ]] && grep -qF ">>> omarchy-cat-lock shortcut >>>" "$BINDINGS"; then
   sed -i.bak-catlock-"$(date +%Y%m%d-%H%M%S)" '/>>> omarchy-cat-lock shortcut >>>/,/<<< omarchy-cat-lock shortcut <<</d' "$BINDINGS"

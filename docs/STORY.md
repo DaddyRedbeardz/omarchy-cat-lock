@@ -53,6 +53,12 @@ Back at v3.4 I asked, "A parrot?" and got told it's a cat lock. Fair. But I kept
 
 The baby came out too small at first, so it got bigger. Then I asked for one more thing: I don't always want the icon sitting on my bar. Now the right-click menu has an **Icon** section: **Always show**, or **Only when locked**, so it disappears until the keyboard is locked, like the other Omarchy indicators. A hidden icon can't be clicked though, so there's now a shortcut to lock: **Super + Alt + C**.
 
+## v3.6: the cat lock grows up
+
+"Only when locked" didn't work the way I meant: the cat just disappeared, and I couldn't get it back without help. What I wanted was for it to hide with Omarchy's other icons and show up when I hover the bar. Now it does that, and while the keyboard is locked it stays out on the bar.
+
+Then I got greedy. I wanted it to notice the cats by itself, so now it can spot a paw on the keys and lock before they type a novel. I wanted it to say something, so it can hiss, go "pssst," or say "Oh great, it's the cat again." And I wanted something nice on the screen while it's locked, so there's a little kitten that slowly grows up into a big chonky cat and finally a legendary old cat with a gray beard if the lock stays on long enough. All of that made the menu way too long, so the menu is short again and everything else lives in a Cat Lock Settings window.
+
 ## Why it's on GitHub
 
 My wife wants to use it, and my family should be able to get it too. The easiest way to hand it to my family, and to anyone else with cats and a laptop, is a GitHub page with an installer and plain-English instructions. So here it is. If you use it, I'd love to hear how your cats take it.

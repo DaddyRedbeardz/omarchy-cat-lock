@@ -8,8 +8,9 @@
 #                                                (old names like gray-light / tabby-dark map to the plain cat)
 #   cat-lock-style outline [off|white|black|toggle]
 #                                                (old "on" is read as white)
-#   cat-lock-style visibility [always|locked|status]
-#                                                show the bar icon always (default) or only while locked
+#   cat-lock-style visibility [always|hover|status]
+#                                                show the bar icon always (default), or hide it until you
+#                                                hover the bar (it stays visible while locked)
 #   cat-lock-style status
 #   cat-lock-style migrate                       rewrite old saved values to the new plain names
 # Saved in ~/.local/state/cat-lock/style and ~/.local/state/cat-lock/outline.
@@ -78,13 +79,35 @@ case "${1:-menu}" in
     esac ;;
   visibility)
     case "${2:-status}" in
-      always|locked) write_file "$VISIBILITY" "$2" ;;
-      status) case "$(cat "$VISIBILITY" 2>/dev/null)" in locked) echo locked ;; *) echo always ;; esac ;;
-      *) echo "usage: cat-lock-style visibility [always|locked|status]" >&2; exit 2 ;;
+      always|hover) write_file "$VISIBILITY" "$2" ;;
+      locked) write_file "$VISIBILITY" hover ;;   # old name from 3.5
+      status) case "$(cat "$VISIBILITY" 2>/dev/null)" in hover|locked) echo hover ;; *) echo always ;; esac ;;
+      *) echo "usage: cat-lock-style visibility [always|hover|status]" >&2; exit 2 ;;
     esac ;;
+  set|get)  # settings for 3.6: cat-lock-style set <key> <value> / get <key>
+    declare -A OPTS=(
+      [sound]="off hiss pssst harmonica tsk-tsk chime" [voice]="off ada cori robin sam"
+      [lockphrase]="off hello-kitty cat-alert engaged oh-great" [unlockphrase]="off goodbye-kitty disengaged all-clear"
+      [autodetect]="off on" [sensitivity]="low normal high" [wallpaper]="off aging nap night plain" )
+    declare -A DEF=( [sound]=off [voice]=off [lockphrase]=hello-kitty [unlockphrase]=goodbye-kitty [autodetect]=off [sensitivity]=normal [wallpaper]=off )
+    key=${2:-}; [[ -n $key && -n ${OPTS[$key]:-} ]] || { echo "keys: ${!OPTS[*]}" >&2; exit 2; }
+    if [[ $1 == get ]]; then v=$(cat "$DIR/$key" 2>/dev/null); [[ " ${OPTS[$key]} " == *" $v "* ]] && echo "$v" || echo "${DEF[$key]}"; exit 0; fi
+    [[ " ${OPTS[$key]} " == *" ${3:-} "* ]] || { echo "$key: one of ${OPTS[$key]}" >&2; exit 2; }
+    write_file "$DIR/$key" "$3"
+    [[ $key == autodetect ]] && "$0" autodetect apply
+    exit 0 ;;
+  autodetect)  # apply: start or stop the paw watcher to match the setting (the bar calls this at login)
+    UNIT=cat-lock-paws
+    if [[ "$("$0" get autodetect)" == on ]]; then
+      systemctl --user is-active --quiet "$UNIT" || systemd-run --user --quiet --unit="$UNIT" --collect \
+        --setenv=HYPRLAND_INSTANCE_SIGNATURE="${HYPRLAND_INSTANCE_SIGNATURE:-}" -p Restart=on-failure -p RestartSec=2 \
+        "$(dirname "$(readlink -f "$0")")/cat-lock-paws"
+    else
+      systemctl --user stop "$UNIT" 2>/dev/null || true
+    fi ;;
   status) echo "style=$(current) outline=$(outline)" ;;
   *)
     st=$(plain "$1")
     if [[ -n $st ]]; then write_file "$STYLE" "$st"
-    else echo "usage: cat-lock-style [menu|<style>|outline [off|white|black|toggle]|visibility [always|locked|status]|status|migrate]" >&2; exit 2; fi ;;
+    else echo "usage: cat-lock-style [menu|<style>|outline [off|white|black|toggle]|visibility [always|hover|status]|set <key> <value>|get <key>|autodetect apply|status|migrate]" >&2; exit 2; fi ;;
 esac

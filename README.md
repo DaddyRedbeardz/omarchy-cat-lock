@@ -17,6 +17,10 @@ Made by [Preston "Redbeardz" Miller](https://github.com/DaddyRedbeardz) in Oklah
 - **One notice, not a hundred.** When you lock, a single notice stays on screen: *"Cat mode on: keyboard locked. Type c-a-t or click the cat icon to unlock the keyboard."* It goes away when you unlock.
 - **15 styles to pick from: 12 cats and three "button pressin' friends".** Right-click the cat and a menu drops down right under it. Every cat has a little picture next to its name, and a ✓ marks your current choice: Classic, Tabby, Siamese, Persian, Gray, Black, White, Orange, Calico, Tuxedo, Tortoiseshell, Russian Blue. Under the heading **"More button pressin' friends"** you also get a **Parrot**, a **Lizard** and a **Baby** (the classic 👶 emoji). Every style has one version and works with the outline options and the dim / solid states exactly like the cats.
 - **Outline: Off, White or Black.** Same menu, bottom row. A black cat on a dark bar is hard to see; the White outline fixes that.
+- **Short menu, full settings window (3.6).** Right-click the cat for a short dropdown: your style (click to expand the list), quick on/off toggles for Auto-detect, Sounds & voice and Lock wallpaper, and **Cat Lock Settings…**, which opens a normal floating window in your Omarchy theme with every option and previews.
+- **Auto-detect paws (3.6, off by default).** When a cat walks or sits on the keys, it locks by itself. Sensitivity Low / Normal / High.
+- **Shoo sounds and voices (3.6, off by default).** A short hiss, pssst, harmonica whine, tsk-tsk or chime when it locks, and a spoken phrase for locking ("Hello kitty", "Cat alert!", "Cat lock engaged", "Oh great, it's the cat again") and unlocking ("Goodbye kitty", "Cat lock disengaged", "All clear"), in four voices.
+- **Lock wallpaper (3.6, off by default).** A calm screen while locked: Aging cat (a kitten that grows into a cat, a chonky cat and finally a legendary old cat with a gray beard the longer the lock lasts), Cat nap, Night sky or Plain.
 - **Survives sleep.** Close the lid and open it again and the lock is still on (see [how it works](#how-it-works)).
 
 The lock is *not* saved across a reboot or logging out. After a fresh start the keyboard always works.
@@ -64,7 +68,7 @@ Prefer not to use git? On this page click **Code → Download ZIP**, unzip it, o
 
 | Where | What |
 |---|---|
-| `~/.local/bin/` | `cat-lock`, `cat-lock-daemon`, `cat-lock-style` |
+| `~/.local/bin/` | `cat-lock`, `cat-lock-daemon`, `cat-lock-style`, `cat-lock-sound`, `cat-lock-paws` |
 | `~/.config/omarchy/plugins/cat-lock/` | the top-bar button and the cat pictures |
 | `~/.config/omarchy/shell.json` | one line adding the button to the bar (backed up first as `shell.json.bak-catlock-<date>`). Only edited if the cat isn't on the bar yet, so re-running the installer is safe |
 | `~/.local/state/cat-lock/` | your saved cat, outline, icon visibility and the lock state |
@@ -76,7 +80,7 @@ Prefer not to use git? On this page click **Code → Download ZIP**, unzip it, o
 |---|---|
 | **Left-click** the cat | Lock / unlock the built-in keyboard |
 | Type **c-a-t** while locked | Unlock |
-| **Right-click** the cat | Open the dropdown: pick a style, pick an outline, choose when the icon shows. Click anywhere else (or right-click the cat again) to close it |
+| **Right-click** the cat | Open the short dropdown: style, quick toggles, Cat Lock Settings…. Click anywhere else (or right-click the cat again) to close it |
 | Press **Super + Alt + C** | Lock the keyboard (it only locks, it never unlocks, so it is safe to hit twice). Unlock by clicking the cat or typing c-a-t |
 
 From a terminal (or a Hyprland keybinding):
@@ -87,6 +91,45 @@ cat-lock status     # prints "locked" or "unlocked"
 omarchy-shell cat-lock toggle   # same as clicking the cat
 omarchy-shell cat-lock menu     # open / close the cat dropdown
 ~~~
+
+## Cat Lock Settings (3.6)
+
+![The short right-click menu](docs/images/menu-3.6.png)
+
+Right-click the cat → **Cat Lock Settings…** (or run `omarchy-shell cat-lock settings`).
+
+![Cat Lock Settings, top](docs/images/settings-top.png)
+![Cat Lock Settings, bottom](docs/images/settings-bottom.png)
+
+| Setting | Choices | Default |
+|---|---|---|
+| Style / Outline | 15 styles; Off, White, Black | Classic, Off |
+| Shoo sound | Off, Hiss, Pssst, Harmonica, Tsk tsk, Chime (click to hear it) | Off |
+| Voice | Off, Ada (US), Cori (UK), Robin (US), Sam (US) (click to hear it) | Off |
+| When it locks | Off, Hello kitty, Cat alert!, Cat lock engaged, Oh great, it's the ___ again | Hello kitty |
+| When it unlocks | Off, Goodbye kitty, Cat lock disengaged, All clear | Goodbye kitty |
+| Lock wallpaper | Off, Aging cat, Cat nap, Night sky, Plain | Off |
+| Auto-detect | Off / On, sensitivity Low / Normal / High | Off, Normal |
+| Icon visibility | Always show, Hide until hover | Always show |
+
+**Sounds and voices** play through your normal speakers (`pw-play`, or `paplay`) at a moderate level, nothing loud and nothing ultrasonic. A voice only speaks if you pick a voice. "Oh great, it's the ___ again" fills in what your icon is: *the cat* for the 12 cats, *the bird* for the parrot, *the reptile* for the lizard and *the kid* for the baby.
+
+**Lock wallpaper** covers the screens while the keyboard is locked, in your theme's colors, with no flashing and nothing fast (at most a very slow "breathing"). Touch the touchpad or click to hide it; the keyboard stays locked, and typing c-a-t or clicking the cat unlocks as always (the wallpaper closes on unlock). Aging cat stages: kitten (0), cat (5 min), chonky (30 min), legendary old cat with a gray beard (2 h), ancient wise cat (8 h). Preview any of them from the settings window, or `omarchy-shell cat-lock wallpaperPreview aging 150` (8 seconds, never locks).
+
+![Lock wallpapers: kitten, cat, chonky, legendary, ancient; cat nap, night sky, plain](docs/images/lock-wallpapers.png)
+
+**Auto-detect** runs `cat-lock-paws` while it is on. It reads the built-in keyboard's key events (it never blocks them), only in memory, never saved or logged, and runs the normal lock (`cat-lock on`) when it sees a paw. The rules are modeled on [pawsense](https://github.com/joeyvigil/pawsense):
+
+| Rule | Normal | Low | High |
+|---|---|---|---|
+| press: adjacent keys landing together and held | 2 keys within 60 ms, still down at 300 ms | 3 keys within 40 ms, 450 ms | 2 keys within 90 ms, 250 ms |
+| cluster: keys close in time inside a 1-row patch | 3 keys within 400 ms, 2.5 columns wide | 4 keys | 3 keys within 500 ms, 3 columns |
+| chord: keys held at once | 4 | 5 | 4 |
+| sit: keys pinned (not arrows, space, backspace) | 3 for 2.5 s | 4 for 4 s | 3 for 1.8 s |
+
+Modifiers (Shift, Ctrl, Alt, Super, Caps Lock) never count. `cat-lock-paws --watch` is a dry run that prints what it would catch without locking. The detector's tests (`python3 tests/test_paws.py`) check that fast typing, "th" rolls, WASD + Shift gaming, jumping with Space, shortcuts and holding arrows/backspace don't trigger it, and that paw presses, paw rolls, palms, walking cats and sitting cats do.
+
+From a terminal: `cat-lock-style set <key> <value>` / `cat-lock-style get <key>`, keys `sound voice lockphrase unlockphrase autodetect sensitivity wallpaper`.
 
 ## Customizing
 
@@ -101,10 +144,10 @@ cat-lock-style visibility always # always | locked | status
 cat-lock-style status
 ~~~
 
-**Show the icon only when it matters:** the right-click menu has an **Icon** section with two choices. **Always show** (the default) keeps the cat on the bar. **Only when locked** hides it while the keyboard is unlocked, the way Omarchy's own indicators (like do-not-disturb) only appear when they are on. The cat pops back the moment you lock, and stays visible while its menu is open. A hidden icon can't be clicked, so lock with the keyboard shortcut **Super + Alt + C** (the menu reminds you: "Lock: Super + Alt + C"); then click the cat or type c-a-t to unlock. From a terminal:
+**Show the icon only when it matters:** in Cat Lock Settings → Icon visibility, pick **Always show** (the default) or **Hide until hover**. Hide until hover works like Omarchy's own hidden indicators: while unlocked the cat tucks away with them, and hovering the bar's indicator area brings it back (dimmed) together with the others, so you can click it to lock or right-click it for the menu. While locked it stays on the bar without hovering. You can also lock with **Super + Alt + C**. From a terminal:
 
 ~~~bash
-cat-lock-style visibility locked   # always | locked | status
+cat-lock-style visibility hover   # always | hover | status   ("locked" from 3.5 means hover)
 ~~~
 
 The shortcut is one line in `~/.config/hypr/bindings.lua`, between `omarchy-cat-lock shortcut` markers. Change the key there if you like (the menu note will still say Super + Alt + C). Super + Alt + C was checked against Hyprland's live bindings and Omarchy's default keybinding list and is unused.
@@ -133,7 +176,7 @@ cd omarchy-cat-lock
 ./uninstall.sh
 ~~~
 
-It unlocks the keyboard first, removes the button from the bar, removes the Super + Alt + C shortcut block from `bindings.lua` (with a backup), and deletes the scripts and plugin. It leaves your saved cat choice (`~/.local/state/cat-lock`) and the `shell.json.bak-catlock-*` backups so you can delete them by hand if you want.
+It unlocks the keyboard first, removes the button from the bar, stops auto-detect, removes the Super + Alt + C shortcut block (and the settings window rule) from `bindings.lua` (with a backup), and deletes the scripts and plugin. It leaves your saved cat choice (`~/.local/state/cat-lock`) and the `shell.json.bak-catlock-*` backups so you can delete them by hand if you want.
 
 ## Troubleshooting
 
@@ -167,8 +210,12 @@ The daemon runs as a temporary systemd **user** service, so nothing needs root, 
 |---|---|
 | `bin/cat-lock` | `toggle`, `on`, `off`, `status`; starts the daemon and handles the notice |
 | `bin/cat-lock-daemon` | grabs the built-in keyboard, watches for c-a-t |
-| `bin/cat-lock-style` | choose the cat and outline from a terminal |
-| `plugin/` | the Omarchy top-bar plugin: `manifest.json`, `CatLock.qml`, `icons/` |
+| `bin/cat-lock-style` | choose the cat, outline and every setting from a terminal (`set` / `get`) |
+| `bin/cat-lock-sound` | plays the shoo sound and voice clips on lock / unlock / detect, and previews |
+| `bin/cat-lock-paws` | auto-detect: the paw detector and watcher (`--watch` for a dry run) |
+| `tests/test_paws.py` | synthetic key-event tests for the paw detector |
+| `plugin/` | the Omarchy top-bar plugin: `manifest.json`, `CatLock.qml` (bar button, menu, settings window, lock wallpaper), `icons/`, `audio/` (sounds and voice clips, about 0.5 MB) |
+| `tools/make_audio.sh` | rebuilds `plugin/audio/`: synthesizes the sounds and runs Piper for the voices |
 | `icons/src/`, `tools/` | the source SVGs for the parrot, lizard and baby (see [`icons/src/README.md`](icons/src/README.md)), and the scripts that build their pictures (`python3 tools/make_extra_icons.py`; needs `rsvg-convert` and ImageMagick) |
 | `config/devices.conf.example` | example keyboard include/exclude rules |
 | `docs/` | the [story](docs/STORY.md) and pictures |
@@ -183,6 +230,9 @@ State files, if you want to peek: `~/.local/state/cat-lock/state.json` (locked o
 - **Cat silhouette:** "cat sitting" from [Pinhead Map Icons](https://github.com/waysidemapping/pinhead) by Quincy Morgan, **CC0 1.0 (public domain)**, fetched via the Iconify API. The source SVG is in [`icons/`](icons/pinhead-cat-sitting-source.svg). The color styles (Tabby, Siamese, Persian, Gray, Black, White, Orange, Calico, Tuxedo, Tortoiseshell, Russian Blue) are recolors of that silhouette made for this project.
 - **Parrot:** silhouette from the "parrot" icon in the same [Pinhead Map Icons](https://github.com/waysidemapping/pinhead) set by Quincy Morgan, **CC0 1.0 (public domain)**. Colors (green body, red head, blue wing, yellow beak) added for this project; see [`tools/make_extra_icons.py`](tools/make_extra_icons.py).
 - **Baby:** the 👶 emoji (U+1F476) from [Twemoji](https://github.com/jdecked/twemoji), graphics © Twitter, Inc and other contributors, licensed under [**CC-BY 4.0**](https://creativecommons.org/licenses/by/4.0/). Used as is, only scaled to the icon size and given the same outline rings as the other styles.
+- **Paw detection rules:** modeled on [pawsense](https://github.com/joeyvigil/pawsense) by Joey Vigil (**MIT**). Reimplemented for this project in [`bin/cat-lock-paws`](bin/cat-lock-paws), no code copied.
+- **Voices:** generated with [Piper](https://github.com/OHF-Voice/piper1-gpl) text-to-speech (the clips are shipped; Piper itself is not). Voice models from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices): **Ada** = en_US "ljspeech" (trained on the [LJ Speech](https://keithito.com/LJ-Speech-Dataset/) dataset, **public domain**), **Cori** = en_GB "cori" (trained on [LibriVox](https://librivox.org) recordings, **public domain**), **Robin** and **Sam** = en_US "libritts_r" speakers 20 and 300 (trained on [LibriTTS-R](http://www.openslr.org/141/), **CC BY 4.0**). See [`tools/make_audio.sh`](tools/make_audio.sh).
+- **Shoo sounds:** synthesized for this project by [`tools/make_audio.sh`](tools/make_audio.sh), released under **CC0 1.0**.
 - **Lizard:** original artwork drawn for this project and released under **CC0 1.0** (public domain), generated by [`tools/draw_lizard.py`](tools/draw_lizard.py).
 - Built with Preston's Linux assistant. See [the story](docs/STORY.md).
 

@@ -31,9 +31,12 @@ else
   install -m 755 "$HERE/bin/cat-lock-daemon" "$BIN/cat-lock-daemon"
 fi
 install -m 755 "$HERE/bin/cat-lock-style" "$BIN/cat-lock-style"
+install -m 755 "$HERE/bin/cat-lock-sound" "$BIN/cat-lock-sound"
+install -m 755 "$HERE/bin/cat-lock-paws" "$BIN/cat-lock-paws"
 install -m 644 "$HERE/plugin/CatLock.qml" "$PLUGIN/CatLock.qml"
 install -m 644 "$HERE/plugin/manifest.json" "$PLUGIN/manifest.json"
 install -m 644 "$HERE"/plugin/icons/*.png "$PLUGIN/icons/"
+rm -rf "$PLUGIN/audio" && cp -R "$HERE/plugin/audio" "$PLUGIN/audio"
 
 omarchy-plugin-validate "$PLUGIN"
 omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
@@ -56,6 +59,13 @@ MARK_END="-- <<< omarchy-cat-lock shortcut <<<"
 if [[ ! -f $BINDINGS ]]; then
   echo "No $BINDINGS found, so no Super + Alt + C lock shortcut was added (the cat button still works)."
 elif grep -qF -- "$MARK_START" "$BINDINGS"; then
+  # Refresh the block (3.6 adds the settings window's float rule), keeping the user's other lines.
+  if ! grep -qF 'Cat Lock Settings' "$BINDINGS"; then
+    cp -a "$BINDINGS" "$BINDINGS.bak-catlock-$STAMP"
+    sed -i "/<<< omarchy-cat-lock shortcut <<</i o.window({ title = \"^Cat Lock Settings\$\" }, { tag = \"+floating-window\" })" "$BINDINGS"
+    echo "Added the floating rule for the Cat Lock Settings window."
+    hyprctl reload >/dev/null 2>&1 || true
+  fi
   echo "The Super + Alt + C lock shortcut is already set up."
 else
   used=$(omarchy menu keybindings --print 2>/dev/null | grep '^SUPER ALT + C ' || true)
@@ -68,6 +78,8 @@ else
       echo "$MARK_START"
       echo "-- Lock the laptop keyboard (cat lock). Unlock by clicking the cat or typing c-a-t."
       echo 'o.bind("SUPER + ALT + C", "Cat lock: lock keyboard", os.getenv("HOME") .. "/.local/bin/cat-lock on")'
+      echo '-- The Cat Lock Settings window floats, like other small Omarchy windows.'
+      echo 'o.window({ title = "^Cat Lock Settings$" }, { tag = "+floating-window" })'
       echo "$MARK_END"
     } >> "$BINDINGS"
     echo "Added the lock shortcut: Super + Alt + C"
