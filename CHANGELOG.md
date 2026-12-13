@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.1 (installer)
+- The installer now handles the one-time keyboard-access step itself. If your user can't read the laptop keyboard, it finds the group that owns the keyboard devices and asks "Give your user keyboard access now? [Y/n]". On yes it runs `sudo usermod -aG <group>` (you type your password once).
+- If `setfacl` is available, it also gives your user read access to the current keyboard devices right away, so you usually don't have to log out. That extra access lasts until the next reboot; after that the group membership applies.
+- Clear final message: "Ready, click the cat" or "Log out and back in (or reboot) once to finish." If you decline, or sudo fails, it prints the exact command to run later.
+- If you are already in the group but it isn't active yet, it skips `usermod` and only sets up the immediate access. Re-running the installer is safe.
+
 ## 3.4
 - 12 cats: added Orange, Calico, Tuxedo, Tortoiseshell and Russian Blue to Classic, Tabby, Siamese, Persian, Gray, Black and White.
 - Replaced the Light/Dark variants with one version per cat plus an Outline setting: Off, White or Black.

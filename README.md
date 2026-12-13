@@ -31,7 +31,7 @@ On an Omarchy laptop, open a terminal (**Super + Enter**) and paste:
 git clone https://github.com/DaddyRedbeardz/omarchy-cat-lock && cd omarchy-cat-lock && ./install.sh
 ~~~
 
-That's the whole thing. Details, and what to do if it asks for one extra step, are below.
+That's the whole thing. Most laptops need a one-time keyboard-access step: the installer handles it for you and asks for your password once. Details are below.
 
 ## Step-by-step install (for everyone, no Linux knowledge needed)
 
@@ -41,13 +41,14 @@ You need: a laptop running **Omarchy** (tested on Omarchy 4.6 with Hyprland 0.57
 2. **Copy the line from [Quick install](#quick-install) above, paste it into the terminal** (Ctrl + Shift + V, or Super + Ctrl + V), and press **Enter**.
 3. **Wait for it to finish.** It prints a few lines. It makes a safety copy of your top-bar settings first (a file ending in `.bak-catlock-…` in `~/.config/omarchy/`), then adds the cat.
 4. **Read the last lines it prints.**
-   - If it says **"All good."**, you're done. Skip to step 6.
-   - If it says **"One-time step needed"**, go to step 5.
-5. **One-time permission step (only some laptops).** To lock a keyboard, a program has to be allowed to *read* it. The installer prints the exact command, it looks like this (the group name may differ on your laptop, use the one it prints):
-   ~~~bash
-   sudo usermod -aG input $USER
-   ~~~
-   It asks for your password (nothing shows while you type, that's normal). Then **log out and log back in** (or restart the laptop) once. Afterwards you can double check with `cat-lock-daemon --check`, it should say "readable".
+   - If it says **"Ready, click the cat"**, you're done. Skip to step 6.
+   - If it asks **"Give your user keyboard access now? [Y/n]"**, go to step 5.
+5. **One-time keyboard access (most laptops).** To lock a keyboard, a program has to be allowed to *read* it, and on most laptops a normal user isn't allowed to yet. The installer notices this and offers to fix it:
+   - Press **Enter** (or type `y`) to say yes.
+   - Type your password when it asks (nothing shows while you type, that's normal).
+   - The installer adds you to the right group and, if it can, gives you access right away, so you usually don't need to log out.
+   - It ends with **"Ready, click the cat"** (you're done), or **"Log out and back in (or reboot) once to finish."**
+   - If you answer `n`, or the password doesn't work, it prints the exact command to run yourself later, for example `sudo usermod -aG input $USER` (the group name can differ).
 6. **Find the cat** on the top bar, next to the bell. If it isn't there, run `omarchy-restart-shell` and look again.
 7. **Try it:** click the cat. The cat turns solid, a notice appears, and the keyboard stops. Click the cat again (or type **c-a-t**) to get it back.
 
@@ -57,7 +58,7 @@ Prefer not to use git? On this page click **Code → Download ZIP**, unzip it, o
 
 - Omarchy with the Quickshell top bar (the one with the bell and clock).
 - `jq`, `python3`, `systemd` (user services), `notify-send` (all come with Omarchy). The installer checks and tells you if something is missing.
-- Permission to read the keyboard device files in `/dev/input/` (see step 5). No sudo is needed to *use* the cat lock, only that one-time group step on some laptops.
+- Permission to read the keyboard device files in `/dev/input/` (see step 5). The installer sets this up for you. No sudo is needed to *use* the cat lock.
 
 ### What the installer changes
 
@@ -126,7 +127,7 @@ It unlocks the keyboard first, removes the button from the bar, and deletes the 
 
 **I don't see the cat on the top bar.** Run `omarchy-restart-shell`. Still nothing? Run `omarchy plugin list` and check that `cat-lock` is there, then re-run `./install.sh`.
 
-**"Cat lock can't start" notice, or the installer says "One-time step needed".** Your user can't read the keyboard device. Run `cat-lock-daemon --check`. If it says "Permission denied", add yourself to the group that owns the device files and log out and in again: `ls -l /dev/input/event*` shows the group, then `sudo usermod -aG <group> $USER` (often `input`; some Razer laptops use `openrazer`).
+**"Cat lock can't start" notice, or the keyboard still doesn't lock.** Your user can't read the keyboard device. The easiest fix is to run `./install.sh` again from the `omarchy-cat-lock` folder: it checks access and offers to set it up. To check by hand, run `cat-lock-daemon --check`. If it says "Permission denied", add yourself to the group that owns the device files and log out and in again: `ls -l /dev/input/event*` shows the group, then `sudo usermod -aG <group> $USER` (often `input`; some Razer laptops use `openrazer`).
 
 **"no built-in keyboard found".** Run `cat-lock-daemon --list` to see what it sees. Add an `include` line in `devices.conf` for your keyboard (see [Customizing](#customizing)).
 

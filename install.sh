@@ -1,5 +1,6 @@
 #!/bin/bash
-# Install omarchy-cat-lock for the current user. No sudo. Safe to re-run.
+# Install omarchy-cat-lock for the current user. Safe to re-run.
+# Only uses sudo (asking for your password) if your user can't read the laptop keyboard yet.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BIN="$HOME/.local/bin"
@@ -7,6 +8,7 @@ PLUGIN="$HOME/.config/omarchy/plugins/cat-lock"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/cat-lock"
 SHELLJSON="$HOME/.config/omarchy/shell.json"
 STAMP=$(date +%Y%m%d-%H%M%S)
+USER="${USER:-$(id -un)}"
 
 # --- make sure the tools we need are here ---
 missing=()
@@ -50,13 +52,101 @@ echo
 echo "Installed. If the cat button does not show, run: omarchy-restart-shell"
 echo
 echo "Checking that the cat lock is allowed to read your built-in keyboard:"
-if "$BIN/cat-lock-daemon" --check; then
-  echo "All good. Click the cat in the top bar to try it."
-else
-  grp=$(stat -c %G /dev/input/event* 2>/dev/null | sort | uniq -c | sort -rn | awk 'NR==1{print $2}')
+
+# ---------------- keyboard access ----------------
+# Most laptops give /dev/input/event* to a group (usually "input") that a normal user isn't in.
+# The fix is one-time: add the user to that group. Group changes only apply after the next login,
+# so we also give read access to the current devices right away with a temporary ACL (setfacl).
+
+# The /dev/input/event* devices of the built-in keyboard (as listed by the daemon), or all of them.
+keyboard_devices() {
+  local d=() p
+  while read -r p _; do [[ $p == /dev/input/event* && -e $p ]] && d+=("$p"); done < <("$BIN/cat-lock-daemon" --check 2>/dev/null || true)
+  if (( ${#d[@]} == 0 )); then
+    for p in /dev/input/event*; do [[ -e $p ]] && d+=("$p"); done
+  fi
+  printf '%s\n' "${d[@]}"
+}
+
+# The group that owns the keyboard devices (the most common one).
+keyboard_group() {
+  local p
+  while read -r p; do [[ -n $p ]] && stat -c %G "$p" 2>/dev/null; done < <(keyboard_devices) \
+    | sort | uniq -c | sort -rn | awk 'NR==1{print $2}'
+}
+
+manual_help() {
+  local g=$1
   echo
-  echo "One-time step needed: your user can't read the keyboard yet."
-  echo "Run this in a terminal (it asks for your password), then log out and back in:"
-  echo "    sudo usermod -aG ${grp:-input} $USER"
-  echo "To see which keyboards were found (or not), run: cat-lock-daemon --list"
+  echo "To finish later, run this in a terminal (it asks for your password), then log out and back in (or reboot):"
+  echo "    sudo usermod -aG $g $USER"
+  echo "To see which keyboards were found, run: cat-lock-daemon --list"
+}
+
+if "$BIN/cat-lock-daemon" --check; then
+  echo
+  echo "Ready, click the cat in the top bar to try it."
+  exit 0
+fi
+
+chk=$("$BIN/cat-lock-daemon" --check 2>&1 || true)
+if [[ $chk == *"no built-in keyboard found"* ]]; then
+  echo
+  echo "No built-in keyboard was found, so there is nothing to give access to yet."
+  echo "See what was found with: cat-lock-daemon --list   (then see README: 'Which keyboard gets locked?')"
+  exit 0
+fi
+
+grp=$(keyboard_group); grp=${grp:-input}
+in_group=no
+groups_now=" $(id -nG "$USER" 2>/dev/null || true) "
+[[ $groups_now == *" $grp "* ]] && in_group=yes
+
+echo
+if [[ $in_group == yes ]]; then
+  echo "Your user is already in the '$grp' group, but that isn't active in this login yet."
+else
+  echo "One-time step: your user needs to be in the '$grp' group to read the laptop keyboard."
+fi
+
+if [[ ! -t 0 ]]; then
+  manual_help "$grp"
+  exit 0
+fi
+
+ans=""
+read -r -p "Give your user keyboard access now? [Y/n] " ans || ans=""
+case "${ans,,}" in
+  n|no) echo "Skipped."; manual_help "$grp"; exit 0 ;;
+esac
+
+if ! command -v sudo >/dev/null 2>&1; then
+  echo "sudo isn't available here."; manual_help "$grp"; exit 0
+fi
+
+sudo_failed=no
+if [[ $in_group == no ]]; then
+  echo "Adding $USER to the '$grp' group (type your password if asked)..."
+  if ! sudo usermod -aG "$grp" "$USER"; then
+    sudo_failed=yes
+    echo "That didn't work (wrong password, or sudo refused)."
+  fi
+fi
+
+# Make it work right now, without logging out: temporary read access on the current devices.
+if [[ $sudo_failed == no ]] && command -v setfacl >/dev/null 2>&1; then
+  mapfile -t devs < <(keyboard_devices)
+  if (( ${#devs[@]} )); then
+    echo "Giving $USER read access to the keyboard for this session..."
+    sudo setfacl -m "u:$USER:r" "${devs[@]}" || echo "(Couldn't set temporary access; that's okay, the group still works after a new login.)"
+  fi
+fi
+
+echo
+if "$BIN/cat-lock-daemon" --check; then
+  echo "Ready, click the cat in the top bar to try it."
+elif [[ $sudo_failed == no ]] && { [[ $in_group == yes ]] || [[ " $(id -nG "$USER" 2>/dev/null || true) " == *" $grp "* ]]; }; then
+  echo "Log out and back in (or reboot) once to finish. After that, click the cat in the top bar."
+else
+  manual_help "$grp"
 fi
