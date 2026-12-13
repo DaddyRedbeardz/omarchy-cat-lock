@@ -9,7 +9,7 @@ import qs.Ui
 
 // Cat lock: a bar button that locks the laptop's built-in keyboard so cats can't type.
 // Left click: lock / unlock.   Right click: short dropdown (style, quick toggles, "Cat Lock Settings…").
-// The settings window holds style + outline, sounds & voices, lock wallpaper, auto-detect and icon visibility.
+// The settings window holds style + outline, sounds & voices, screensaver while locked, auto-detect and icon visibility.
 // The cat is dimmed while the keyboard is on and fully lit while locked.
 BarWidget {
   id: root
@@ -31,7 +31,7 @@ BarWidget {
   WatchedFile { id: unlockPhraseFile; path: root.stateDir + "/unlockphrase" }
   WatchedFile { id: autodetectFile; path: root.stateDir + "/autodetect" }
   WatchedFile { id: sensitivityFile; path: root.stateDir + "/sensitivity" }
-  WatchedFile { id: wallpaperFile; path: root.stateDir + "/wallpaper" }
+  WatchedFile { id: screensaverFile; path: root.stateDir + "/screensaver" }
 
   // ---- 3.6 settings (files in ~/.local/state/cat-lock, written by cat-lock-style set) ----
   function opt(file, allowed, def) {
@@ -44,8 +44,6 @@ BarWidget {
   readonly property var voiceLabels: ({"off": "Off", "ada": "Ada (US)", "cori": "Cori (UK)", "robin": "Robin (US)", "sam": "Sam (US)"})
   readonly property var lockPhraseIds: ["off", "hello-kitty", "cat-alert", "engaged", "oh-great"]
   readonly property var unlockPhraseIds: ["off", "goodbye-kitty", "disengaged", "all-clear"]
-  readonly property var wallpaperIds: ["off", "aging", "nap", "night", "plain"]
-  readonly property var wallpaperLabels: ({"off": "Off", "aging": "Aging cat", "nap": "Cat nap", "night": "Night sky", "plain": "Plain"})
   readonly property string category: style === "parrot" ? "bird" : (style === "lizard" ? "reptile" : (style === "baby" ? "kid" : "cat"))
   function phraseLabel(id) {
     return ({"off": "Off", "hello-kitty": "Hello kitty", "cat-alert": "Cat alert!", "engaged": "Cat lock engaged",
@@ -58,14 +56,13 @@ BarWidget {
   readonly property string unlockPhrase: opt(unlockPhraseFile, unlockPhraseIds, "goodbye-kitty")
   readonly property bool autodetect: opt(autodetectFile, ["off", "on"], "off") === "on"
   readonly property string sensitivity: opt(sensitivityFile, ["low", "normal", "high"], "normal")
-  readonly property string wallpaper: opt(wallpaperFile, wallpaperIds, "off")
+  readonly property bool screensaverOn: opt(screensaverFile, ["off", "on"], "off") === "on"
   property string lastSound: "pssst"
   property string lastVoice: "ada"
-  property string lastWallpaper: "aging"
 
   function rereadSettings() {
     soundFile.reread(); voiceFile.reread(); lockPhraseFile.reread(); unlockPhraseFile.reread()
-    autodetectFile.reread(); sensitivityFile.reread(); wallpaperFile.reread(); styleFile.reread(); outlineFile.reread(); visibilityFile.reread()
+    autodetectFile.reread(); sensitivityFile.reread(); screensaverFile.reread(); styleFile.reread(); outlineFile.reread(); visibilityFile.reread()
   }
   function setKey(key, value) {
     Quickshell.execDetached([binDir + "/cat-lock-style", "set", key, value])
@@ -82,27 +79,15 @@ BarWidget {
   }
   Timer { id: settingsRereadTimer; interval: 350; onTriggered: root.rereadSettings() }
 
-  // Sounds, voice and the lock wallpaper follow the lock state, however it changed (click,
-  // shortcut, c-a-t, auto-detect). "ready" skips the first read after the shell starts.
+  // Sounds and voice follow the lock state, however it changed (click, shortcut, c-a-t, auto-detect).
+  // "ready" skips the first read after the shell starts. The screensaver watcher follows the lock itself.
   property bool ready: false
-  property real lockedSince: 0
-  property bool wallDismissed: false
-  property string previewLook: ""
-  property real previewMinutes: 0
-  property real nowMs: Date.now()
-  readonly property real lockedMinutes: locked && lockedSince > 0 ? Math.max(0, (nowMs - lockedSince) / 60000) : 0
-  readonly property bool wallShown: previewLook !== "" || (locked && wallpaper !== "off" && !wallDismissed)
-  readonly property string wallLook: previewLook !== "" ? previewLook : wallpaper
-  readonly property real wallMinutes: previewLook !== "" ? previewMinutes : lockedMinutes
   onLockedChanged: {
-    if (locked) { lockedSince = Date.now(); wallDismissed = false }
     if (ready) Quickshell.execDetached([binDir + "/cat-lock-sound", locked ? "lock" : "unlock"])
   }
-  Timer { interval: 20000; running: root.wallShown; repeat: true; onTriggered: root.nowMs = Date.now() }
-  Timer { id: previewTimer; interval: 8000; onTriggered: root.previewLook = "" }
   Component.onCompleted: {
-    if (locked) lockedSince = Date.now()
     readyTimer.start()
+    Quickshell.execDetached([binDir + "/cat-lock-screensaver", "watch"])
     Quickshell.execDetached([binDir + "/cat-lock-style", "autodetect", "apply"])
   }
   Timer { id: readyTimer; interval: 1500; onTriggered: root.ready = true }
@@ -254,11 +239,6 @@ BarWidget {
     function toggle(): void { root.broadcast("toggle") }
     function menu(): void { root.menuOpen = !root.menuOpen }   // open/close the style dropdown (for keybindings / testing)
     function settings(): void { root.settingsOpen = true }
-    // Show a lock wallpaper for 8 s without locking: look = aging|nap|night|plain, minutes = pretend lock time.
-    function wallpaperPreview(look: string, minutes: string): void {
-      root.previewMinutes = Number(minutes) || 0; root.previewLook = look; previewTimer.restart()
-    }
-    function wallpaperPreviewClose(): void { root.previewLook = "" }
   }
 
   Process {
@@ -558,13 +538,10 @@ BarWidget {
         }
       }
       StyleRow {
-        label: "Lock wallpaper"
+        label: "Screensaver while locked"
         showThumb: false
-        checked: root.wallpaper !== "off"
-        onTriggered: {
-          if (checked) { root.lastWallpaper = root.wallpaper; root.setKey("wallpaper", "off") }
-          else root.setKey("wallpaper", root.lastWallpaper)
-        }
+        checked: root.screensaverOn
+        onTriggered: root.setKey("screensaver", root.screensaverOn ? "off" : "on")
       }
 
       Rectangle {
@@ -595,7 +572,7 @@ BarWidget {
     }
   }
 
-  // ======================= 3.6: settings window, lock wallpaper =======================
+  // ======================= 3.6: settings window, screensaver =======================
   component SectionTitle: Text {
     textFormat: Text.PlainText
     color: Commons.Color.foreground
@@ -635,150 +612,6 @@ BarWidget {
     MouseArea { id: chipMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chip.clicked() }
   }
   component ChipRow: Flow { width: parent ? parent.width : 400; spacing: 8 }
-
-  // One lock wallpaper, drawn at any size (full screen, or a small preview tile). Calm on purpose:
-  // no flashing, nothing fast; at most a very slow "breathing" that a cat won't chase.
-  component WallpaperArt: Rectangle {
-    id: art
-    property string look: "aging"
-    property real minutes: 0
-    property bool animate: true
-    readonly property real u: Math.min(width, height)
-    readonly property string stage: minutes >= 480 ? "ancient" : (minutes >= 120 ? "legendary" : (minutes >= 30 ? "chonky" : (minutes >= 5 ? "cat" : "kitten")))
-    readonly property var stageNames: ({"kitten": "Kitten", "cat": "Cat", "chonky": "Chonky cat", "legendary": "Legendary old cat", "ancient": "Ancient wise cat"})
-    readonly property real catSize: look === "aging" ? u * ({"kitten": 0.14, "cat": 0.20, "chonky": 0.22, "legendary": 0.23, "ancient": 0.23})[stage]
-                                                     : (look === "night" ? u * 0.16 : u * 0.20)
-    color: Commons.Color.background
-    clip: true
-
-    // Night sky: a still moon and a few fixed stars (no twinkling).
-    Item {
-      anchors.fill: parent
-      visible: art.look === "night"
-      Rectangle { x: art.width * 0.68; y: art.height * 0.16; width: art.u * 0.10; height: width; radius: width / 2; color: Commons.Color.foreground; opacity: 0.85 }
-      Rectangle { x: art.width * 0.68 + art.u * 0.03; y: art.height * 0.16 - art.u * 0.012; width: art.u * 0.10; height: width; radius: width / 2; color: art.color }
-      Repeater {
-        model: [[0.12,0.18],[0.22,0.32],[0.35,0.12],[0.48,0.26],[0.58,0.08],[0.82,0.36],[0.9,0.12],[0.08,0.44],[0.42,0.40],[0.75,0.52],[0.28,0.55],[0.62,0.45]]
-        delegate: Rectangle {
-          required property var modelData
-          x: art.width * modelData[0]; y: art.height * modelData[1]
-          width: Math.max(2, art.u * 0.005); height: width; radius: width / 2
-          color: Commons.Color.foreground; opacity: 0.5
-        }
-      }
-    }
-
-    Item {
-      id: catHolder
-      width: art.catSize
-      height: art.catSize
-      anchors.horizontalCenter: parent.horizontalCenter
-      y: art.look === "night" ? art.height * 0.70 - height : art.height * 0.47 - height / 2
-      transform: Scale { origin.x: catHolder.width / 2; origin.y: catHolder.height; xScale: art.look === "aging" && (art.stage === "chonky" || art.stage === "legendary" || art.stage === "ancient") ? 1.35 : 1 }
-      opacity: art.look === "aging" && art.stage === "ancient" ? 0.85 : 1
-
-      SequentialAnimation on scale {
-        running: art.animate && art.visible
-        loops: Animation.Infinite
-        NumberAnimation { from: 1.0; to: 1.025; duration: 3500; easing.type: Easing.InOutSine }
-        NumberAnimation { from: 1.025; to: 1.0; duration: 3500; easing.type: Easing.InOutSine }
-      }
-      CatThumb {
-        anchors.fill: parent
-        styleId: root.style
-        outlineMode: "off"
-        layer.enabled: art.look === "aging" && (art.stage === "legendary" || art.stage === "ancient")
-        layer.effect: MultiEffect { saturation: -0.95; brightness: -0.18 }
-      }
-      // The gray beard of a legendary old cat, under the chin.
-      Canvas {
-        visible: art.look === "aging" && (art.stage === "legendary" || art.stage === "ancient")
-        x: parent.width * 0.60; y: parent.height * 0.25
-        width: parent.width * 0.30; height: parent.height * 0.34
-        onPaint: {
-          var c = getContext("2d"); c.reset()
-          c.fillStyle = "#eeeae2"; c.strokeStyle = "#5a5650"; c.lineWidth = Math.max(1, width * 0.04)
-          c.beginPath(); c.moveTo(0, 0); c.lineTo(width, 0)
-          c.quadraticCurveTo(width * 0.85, height * 0.6, width * 0.55, height)
-          c.lineTo(width * 0.45, height * 0.72); c.lineTo(width * 0.32, height * 0.95)
-          c.quadraticCurveTo(width * 0.1, height * 0.5, 0, 0); c.fill(); c.stroke()
-        }
-        onWidthChanged: requestPaint()
-        onVisibleChanged: requestPaint()
-      }
-    }
-    // Cat nap: a slow, soft "z z z".
-    Text {
-      visible: art.look === "nap"
-      x: catHolder.x + catHolder.width * 0.85; y: catHolder.y - art.u * 0.05
-      text: "z z z"
-      color: Commons.Color.foreground
-      font.family: Style.font.family
-      font.pixelSize: Math.max(8, art.u * 0.035)
-      SequentialAnimation on opacity {
-        running: art.animate && art.visible && art.look === "nap"
-        loops: Animation.Infinite
-        NumberAnimation { from: 0.25; to: 0.7; duration: 4000; easing.type: Easing.InOutSine }
-        NumberAnimation { from: 0.7; to: 0.25; duration: 4000; easing.type: Easing.InOutSine }
-      }
-    }
-    Column {
-      anchors.horizontalCenter: parent.horizontalCenter
-      y: catHolder.y + catHolder.height + art.u * 0.04
-      spacing: art.u * 0.012
-      Text {
-        anchors.horizontalCenter: parent.horizontalCenter
-        text: art.look === "aging" ? art.stageNames[art.stage] : "Keyboard locked"
-        color: Commons.Color.foreground; opacity: 0.8
-        font.family: Style.font.family; font.pixelSize: Math.max(7, art.u * 0.026)
-      }
-      Text {
-        visible: art.u > 200
-        anchors.horizontalCenter: parent.horizontalCenter
-        text: art.look === "aging" ? ("locked " + (art.minutes < 60 ? Math.floor(art.minutes) + " min" : Math.floor(art.minutes / 60) + " h " + Math.floor(art.minutes % 60) + " min") + "  ·  type c-a-t to unlock") : "type c-a-t or click the cat to unlock"
-        color: Commons.Color.foreground; opacity: 0.45
-        font.family: Style.font.family; font.pixelSize: Math.max(6, art.u * 0.018)
-      }
-    }
-  }
-
-  // The lock wallpaper itself: one overlay per screen while locked (or while previewing). The
-  // keyboard is locked, so it takes no keyboard focus. Moving the touchpad or clicking hides it;
-  // the keyboard stays locked, and unlocking (c-a-t or the cat icon) still works as always.
-  Variants {
-    model: Quickshell.screens
-    delegate: PanelWindow {
-      id: wallWin
-      required property var modelData
-      screen: modelData
-      visible: root.wallShown
-      color: Commons.Color.background
-      anchors { top: true; bottom: true; left: true; right: true }
-      exclusionMode: ExclusionMode.Ignore
-      WlrLayershell.layer: WlrLayer.Overlay
-      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-      WlrLayershell.namespace: "cat-lock-wallpaper"
-      property real shownAt: 0
-      property point firstPos: Qt.point(-1, -1)
-      onVisibleChanged: { shownAt = Date.now(); firstPos = Qt.point(-1, -1) }
-      WallpaperArt {
-        anchors.fill: parent
-        look: root.wallLook
-        minutes: root.wallMinutes
-      }
-      MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        function dismiss() { root.previewLook = ""; root.wallDismissed = true }
-        onPositionChanged: function(mouse) {
-          if (Date.now() - wallWin.shownAt < 800) return
-          if (wallWin.firstPos.x < 0) { wallWin.firstPos = Qt.point(mouse.x, mouse.y); return }
-          if (Math.abs(mouse.x - wallWin.firstPos.x) + Math.abs(mouse.y - wallWin.firstPos.y) > 12) dismiss()
-        }
-        onClicked: dismiss()
-      }
-    }
-  }
 
   // The settings window: a normal floating window (no dimming), in the theme's colors.
   FloatingWindow {
@@ -868,44 +701,15 @@ BarWidget {
           }
         }
 
-        SectionTitle { text: "Lock wallpaper" }
-        Caption { width: parent.width; text: "A calm screen while the keyboard is locked. Touch the touchpad or click to hide it (the keyboard stays locked)." }
-        Flow {
-          width: parent.width; spacing: 10
-          Repeater {
-            model: root.wallpaperIds
-            delegate: Column {
-              id: wp
-              required property var modelData
-              spacing: 4
-              Rectangle {
-                width: 128; height: 80; radius: 6
-                color: "transparent"
-                border.width: root.wallpaper === wp.modelData ? 2 : 1
-                border.color: root.wallpaper === wp.modelData ? Commons.Color.accent : Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.25)
-                WallpaperArt {
-                  visible: wp.modelData !== "off"
-                  anchors.fill: parent; anchors.margins: 2
-                  look: wp.modelData; minutes: 150; animate: false
-                }
-                Text { visible: wp.modelData === "off"; anchors.centerIn: parent; text: "Off"; color: Commons.Color.foreground; opacity: 0.6; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.setKey("wallpaper", wp.modelData) }
-              }
-              Text { text: root.wallpaperLabels[wp.modelData]; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.caption }
-            }
-          }
-        }
-        Caption { width: parent.width; text: "Aging cat grows while the keyboard stays locked: kitten, then cat (5 min), chonky (30 min), legendary old cat with a gray beard (2 h) and ancient wise cat (8 h). Preview full screen for 8 s:" }
+        SectionTitle { text: "Screensaver while locked" }
+        Caption { width: parent.width; text: "Shows your Omarchy screensaver while the keyboard is locked. Move the touchpad or press a key on another keyboard to hide it; the keyboard stays locked. To use your own art, save it as ~/.config/omarchy/plugins/cat-lock/screensaver.txt (made with Omarchy's screensaver branding tool); otherwise your normal screensaver is used." }
         ChipRow {
-          Repeater {
-            model: [{l: "Kitten", m: 0}, {l: "Cat", m: 6}, {l: "Chonky", m: 40}, {l: "Legendary", m: 150}, {l: "Ancient", m: 500}]
-            delegate: Chip { required property var modelData; label: modelData.l
-              onClicked: { root.previewMinutes = modelData.m; root.previewLook = root.wallpaper === "off" ? "aging" : root.wallpaper; previewTimer.restart() } }
-          }
+          Chip { label: "Off"; on: !root.screensaverOn; onClicked: root.setKey("screensaver", "off") }
+          Chip { label: "On"; on: root.screensaverOn; onClicked: root.setKey("screensaver", "on") }
         }
 
         SectionTitle { text: "Auto-detect" }
-        Caption { width: parent.width; text: "Locks by itself when it sees a paw on the keys (several keys mashed or held at once). Normal typing, gaming and shortcuts don't trigger it. Key presses are only checked in memory, never saved." }
+        Caption { width: parent.width; text: "Locks by itself when a cat steps on one key and holds it for about 2 seconds (1.5 s on High, 3 s on Low), or mashes or sits on several keys at once. Keys people hold on purpose, like Space, Enter, Backspace, the arrows and modifiers, don't count, and detection pauses while a window is fullscreen (games). Normal typing and shortcuts don't trigger it. Key presses are only checked in memory, never saved." }
         ChipRow {
           Chip { label: "Off"; on: !root.autodetect; onClicked: root.setKey("autodetect", "off") }
           Chip { label: "On"; on: root.autodetect; onClicked: root.setKey("autodetect", "on") }

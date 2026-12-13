@@ -17,10 +17,10 @@ Made by [Preston "Redbeardz" Miller](https://github.com/DaddyRedbeardz) in Oklah
 - **One notice, not a hundred.** When you lock, a single notice stays on screen: *"Cat mode on: keyboard locked. Type c-a-t or click the cat icon to unlock the keyboard."* It goes away when you unlock.
 - **15 styles to pick from: 12 cats and three "button pressin' friends".** Right-click the cat and a menu drops down right under it. Every cat has a little picture next to its name, and a ✓ marks your current choice: Classic, Tabby, Siamese, Persian, Gray, Black, White, Orange, Calico, Tuxedo, Tortoiseshell, Russian Blue. Under the heading **"More button pressin' friends"** you also get a **Parrot**, a **Lizard** and a **Baby** (the classic 👶 emoji). Every style has one version and works with the outline options and the dim / solid states exactly like the cats.
 - **Outline: Off, White or Black.** Same menu, bottom row. A black cat on a dark bar is hard to see; the White outline fixes that.
-- **Short menu, full settings window (3.6).** Right-click the cat for a short dropdown: your style (click to expand the list), quick on/off toggles for Auto-detect, Sounds & voice and Lock wallpaper, and **Cat Lock Settings…**, which opens a normal floating window in your Omarchy theme with every option and previews.
-- **Auto-detect paws (3.6, off by default).** When a cat walks or sits on the keys, it locks by itself. Sensitivity Low / Normal / High.
+- **Short menu, full settings window (3.6).** Right-click the cat for a short dropdown: your style (click to expand the list), quick on/off toggles for Auto-detect, Sounds & voice and Screensaver while locked, and **Cat Lock Settings…**, which opens a normal floating window in your Omarchy theme with every option and previews.
+- **Auto-detect paws (3.6, off by default).** When a cat steps on one key and holds it (about 2 seconds), or walks or sits on the keys, it locks by itself. Sensitivity Low / Normal / High.
 - **Shoo sounds and voices (3.6, off by default).** A short hiss, pssst, harmonica whine, tsk-tsk or chime when it locks, and a spoken phrase for locking ("Hello kitty", "Cat alert!", "Cat lock engaged", "Oh great, it's the cat again") and unlocking ("Goodbye kitty", "Cat lock disengaged", "All clear"), in four voices.
-- **Lock wallpaper (3.6, off by default).** A calm screen while locked: Aging cat (a kitten that grows into a cat, a chonky cat and finally a legendary old cat with a gray beard the longer the lock lasts), Cat nap, Night sky or Plain.
+- **Screensaver while locked (3.6.1, off by default).** Shows your Omarchy screensaver while the keyboard is locked. The keyboard stays locked; unlock with c-a-t or the cat icon.
 - **Survives sleep.** Close the lid and open it again and the lock is still on (see [how it works](#how-it-works)).
 
 The lock is *not* saved across a reboot or logging out. After a fresh start the keyboard always works.
@@ -108,15 +108,14 @@ Right-click the cat → **Cat Lock Settings…** (or run `omarchy-shell cat-lock
 | Voice | Off, Ada (US), Cori (UK), Robin (US), Sam (US) (click to hear it) | Off |
 | When it locks | Off, Hello kitty, Cat alert!, Cat lock engaged, Oh great, it's the ___ again | Hello kitty |
 | When it unlocks | Off, Goodbye kitty, Cat lock disengaged, All clear | Goodbye kitty |
-| Lock wallpaper | Off, Aging cat, Cat nap, Night sky, Plain | Off |
+| Screensaver while locked | Off / On | Off |
 | Auto-detect | Off / On, sensitivity Low / Normal / High | Off, Normal |
 | Icon visibility | Always show, Hide until hover | Always show |
 
 **Sounds and voices** play through your normal speakers (`pw-play`, or `paplay`) at a moderate level, nothing loud and nothing ultrasonic. A voice only speaks if you pick a voice. "Oh great, it's the ___ again" fills in what your icon is: *the cat* for the 12 cats, *the bird* for the parrot, *the reptile* for the lizard and *the kid* for the baby.
 
-**Lock wallpaper** covers the screens while the keyboard is locked, in your theme's colors, with no flashing and nothing fast (at most a very slow "breathing"). Touch the touchpad or click to hide it; the keyboard stays locked, and typing c-a-t or clicking the cat unlocks as always (the wallpaper closes on unlock). Aging cat stages: kitten (0), cat (5 min), chonky (30 min), legendary old cat with a gray beard (2 h), ancient wise cat (8 h). Preview any of them from the settings window, or `omarchy-shell cat-lock wallpaperPreview aging 150` (8 seconds, never locks).
+**Screensaver while locked:** when on, locking the keyboard starts Omarchy's screensaver, and unlocking stops it. If you move the touchpad, the screensaver hides but the keyboard stays locked. To use your own art, save a text file as `~/.config/omarchy/plugins/cat-lock/screensaver.txt` (Omarchy's screensaver branding tool makes these); it is shown with Omarchy's built-in screensaver. If that file is missing, your normal `omarchy-launch-screensaver` runs (the stock one, or your own replacement). Your screensaver settings and art are never changed.
 
-![Lock wallpapers: kitten, cat, chonky, legendary, ancient; cat nap, night sky, plain](docs/images/lock-wallpapers.png)
 
 **Auto-detect** runs `cat-lock-paws` while it is on. It reads the built-in keyboard's key events (it never blocks them), only in memory, never saved or logged, and runs the normal lock (`cat-lock on`) when it sees a paw. The rules are modeled on [pawsense](https://github.com/joeyvigil/pawsense):
 
@@ -126,10 +125,13 @@ Right-click the cat → **Cat Lock Settings…** (or run `omarchy-shell cat-lock
 | cluster: keys close in time inside a 1-row patch | 3 keys within 400 ms, 2.5 columns wide | 4 keys | 3 keys within 500 ms, 3 columns |
 | chord: keys held at once | 4 | 5 | 4 |
 | sit: keys pinned (not arrows, space, backspace) | 3 for 2.5 s | 4 for 4 s | 3 for 1.8 s |
+| hold (3.6.1): any single key held continuously | 2.0 s | 3.0 s | 1.5 s |
 
-Modifiers (Shift, Ctrl, Alt, Super, Caps Lock) never count. `cat-lock-paws --watch` is a dry run that prints what it would catch without locking. The detector's tests (`python3 tests/test_paws.py`) check that fast typing, "th" rolls, WASD + Shift gaming, jumping with Space, shortcuts and holding arrows/backspace don't trigger it, and that paw presses, paw rolls, palms, walking cats and sitting cats do.
+The **hold** rule is for cats that step on one key and hold it down. It ignores keys people hold on purpose: arrows, space, backspace, delete, Enter and keypad Enter, Tab, Escape, modifiers, Caps Lock, Num Lock, Scroll Lock, Pause and the function keys. Keyboard auto-repeat does not restart the timer. While the focused window is **fullscreen** (a game, a video), detection pauses, so holding W in a game does not lock; it checks `hyprctl activewindow -j` about every 1.5 s.
 
-From a terminal: `cat-lock-style set <key> <value>` / `cat-lock-style get <key>`, keys `sound voice lockphrase unlockphrase autodetect sensitivity wallpaper`.
+Modifiers (Shift, Ctrl, Alt, Super, Caps Lock) never count. `cat-lock-paws --watch` is a dry run that prints what it would catch without locking. Since 3.6.1 holding a letter for seconds outside fullscreen counts as a cat (games are covered by the fullscreen pause). The detector's tests (`python3 tests/test_paws.py`) check that fast typing, "th" rolls, short WASD holds, shortcuts and holding arrows/backspace don't trigger it, and that paw presses, paw rolls, palms, walking cats and sitting cats do.
+
+From a terminal: `cat-lock-style set <key> <value>` / `cat-lock-style get <key>`, keys `sound voice lockphrase unlockphrase autodetect sensitivity screensaver`.
 
 ## Customizing
 
@@ -214,7 +216,7 @@ The daemon runs as a temporary systemd **user** service, so nothing needs root, 
 | `bin/cat-lock-sound` | plays the shoo sound and voice clips on lock / unlock / detect, and previews |
 | `bin/cat-lock-paws` | auto-detect: the paw detector and watcher (`--watch` for a dry run) |
 | `tests/test_paws.py` | synthetic key-event tests for the paw detector |
-| `plugin/` | the Omarchy top-bar plugin: `manifest.json`, `CatLock.qml` (bar button, menu, settings window, lock wallpaper), `icons/`, `audio/` (sounds and voice clips, about 0.5 MB) |
+| `plugin/` | the Omarchy top-bar plugin: `manifest.json`, `CatLock.qml` (bar button, menu, settings window, screensaver while locked), `icons/`, `audio/` (sounds and voice clips, about 0.5 MB) |
 | `tools/make_audio.sh` | rebuilds `plugin/audio/`: synthesizes the sounds and runs Piper for the voices |
 | `icons/src/`, `tools/` | the source SVGs for the parrot, lizard and baby (see [`icons/src/README.md`](icons/src/README.md)), and the scripts that build their pictures (`python3 tools/make_extra_icons.py`; needs `rsvg-convert` and ImageMagick) |
 | `config/devices.conf.example` | example keyboard include/exclude rules |

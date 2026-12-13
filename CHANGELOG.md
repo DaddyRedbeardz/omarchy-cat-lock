@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.1
+- **Auto-detect: single-key hold.** Cats usually step on one key and hold it, so any single key held continuously for 2.0 s (Normal; 1.5 s High, 3.0 s Low) now locks. Arrows, space, backspace, delete, Enter / keypad Enter, Tab, Escape, modifiers, Caps Lock, Num/Scroll Lock, Pause and the function keys don't count. Auto-repeat doesn't restart the timer.
+- **Auto-detect pauses while the focused window is fullscreen** (games, videos), checked with `hyprctl activewindow -j` about every 1.5 s.
+- **Lock wallpapers removed** (Aging cat, Cat nap, Night sky, Plain, and their previews). Replaced by one on/off toggle, **Screensaver while locked** (default off), in the dropdown and the settings window. It shows Omarchy's screensaver while the keyboard is locked: `~/.config/omarchy/plugins/cat-lock/screensaver.txt` if present, otherwise your normal `omarchy-launch-screensaver`. The keyboard stays locked. New: `cat-lock-screensaver`.
+- Tests: 20 detector tests, including the hold rule and the fullscreen pause.
+
 ## 3.6.0
 - **Hide until hover** (replaces 3.5's "Only when locked", which made the icon vanish completely). The cat now joins Omarchy's own hidden-indicator reveal: while unlocked it tucks away with the hidden indicators and appears (dimmed, clickable, right-clickable) when you hover them; while locked it stays on the bar. A saved "locked" value is read as hover.
 - **Short right-click menu:** style (expandable), quick toggles for Auto-detect, Sounds & voice and Lock wallpaper, **Cat Lock Settings…** and the "Lock: Super + Alt + C" hint.

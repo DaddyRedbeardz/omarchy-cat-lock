@@ -15,15 +15,24 @@ reimplemented here:
   cluster  3+ keys within 400 ms, all held, inside a box 1 row tall and 2.5 columns wide
   chord    4+ non-modifier keys held at once
   sit      3+ non-modifier keys (not arrows, space or backspace) pinned for 2.5 s
+  hold     any single key held continuously for 2.0 s (1.5 s High, 3.0 s Low). Cats often step on
+           one key and hold it. Not counted: arrows, space, backspace, delete, enter, keypad enter,
+           tab, escape, modifiers, caps lock, num/scroll lock and the function keys. Auto-repeat
+           events do not restart the timer.
+Detection pauses while the focused window is fullscreen (games), checked with
+"hyprctl activewindow -j" about every 1.5 s.
 Modifiers (Shift, Ctrl, Alt, Super, Caps Lock) never count. Low / High sensitivity shift the
 thresholds (see SENS).
 """
-import os, select, struct, subprocess, sys, time
+import json, os, select, struct, subprocess, sys, time
 
 EVT = struct.Struct('llHHi')
 EV_KEY = 1
 MODIFIERS = {29, 97, 42, 54, 56, 100, 125, 126, 58}
 HOLDABLE = {103, 105, 106, 108, 57, 14}              # arrows, space, backspace (held on purpose)
+# Keys people hold on purpose: never a single-key "hold" by a cat.
+HOLD_EXCLUDE = (MODIFIERS | HOLDABLE | {1, 15, 28, 96, 69, 70, 111, 119}
+                | set(range(59, 69)) | {87, 88} | set(range(183, 195)))   # esc tab enter kp-enter num/scroll lock delete pause, F1-F24
 
 def _layout():
     """Key code -> (row, column) on a standard staggered laptop keyboard."""
@@ -40,9 +49,9 @@ POS = _layout()
 
 SENS = {
     #            press: window, hold, keys     cluster: keys, window, hold, cols   chord  sit: keys, time
-    'low':    dict(pw=0.040, ph=0.45, pk=3,    ck=4, cw=0.40, ch=0.25, cc=2.5,     chord=5, sk=4, st=4.0),
-    'normal': dict(pw=0.060, ph=0.30, pk=2,    ck=3, cw=0.40, ch=0.15, cc=2.5,     chord=4, sk=3, st=2.5),
-    'high':   dict(pw=0.090, ph=0.25, pk=2,    ck=3, cw=0.50, ch=0.12, cc=3.0,     chord=4, sk=3, st=1.8),
+    'low':    dict(pw=0.040, ph=0.45, pk=3,    ck=4, cw=0.40, ch=0.25, cc=2.5,     chord=5, sk=4, st=4.0, hold=3.0),
+    'normal': dict(pw=0.060, ph=0.30, pk=2,    ck=3, cw=0.40, ch=0.15, cc=2.5,     chord=4, sk=3, st=2.5, hold=2.0),
+    'high':   dict(pw=0.090, ph=0.25, pk=2,    ck=3, cw=0.50, ch=0.12, cc=3.0,     chord=4, sk=3, st=1.8, hold=1.5),
 }
 
 def adjacent(a, b):
@@ -74,6 +83,9 @@ class Detector:
         # sit: keys pinned down for a long time
         pinned = [c for c, t in items if c not in HOLDABLE and now - t >= p['st']]
         if len(pinned) >= p['sk']: return 'sit'
+        # hold: one key held continuously (auto-repeat, value 2, leaves the press time alone)
+        for c, t in items:
+            if c not in HOLD_EXCLUDE and now - t >= p['hold']: return 'hold'
         # press: adjacent keys landing together and staying down
         for i in range(len(items)):
             group = [items[i]]
@@ -109,10 +121,21 @@ def locked():
     try: return subprocess.run([BIN + '/cat-lock', 'status'], capture_output=True, text=True, timeout=5).stdout.strip() == 'locked'
     except Exception: return False
 
+def focused_fullscreen():
+    """True when the focused Hyprland window is fullscreen (a game, a video)."""
+    try:
+        w = json.loads(subprocess.run(['hyprctl', 'activewindow', '-j'], capture_output=True, text=True, timeout=2).stdout or '{}')
+    except Exception:
+        return False
+    # Hyprland: 0 none, 1 maximized, 2 fullscreen
+    return any(isinstance(w.get(k), int) and w.get(k) >= 2 for k in ('fullscreen', 'fullscreenClient'))
+
 def main():
     dry = '--watch' in sys.argv
     det = Detector(setting('sensitivity', 'normal'))
     fds, last_scan = {}, 0.0
+    fs, last_fs = False, 0.0
+    is_fullscreen = focused_fullscreen
     log = lambda *a: print('cat-lock-paws:', *a, file=sys.stderr if not dry else sys.stdout, flush=True)
     log('watching (dry run, will not lock)' if dry else 'watching')
     while True:
@@ -126,6 +149,16 @@ def main():
             for path in want - set(fds.values()):
                 try: fds[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
                 except OSError as e: log('cannot read', path, e)
+        if now - last_fs >= 1.5:
+            last_fs = now
+            was, fs = fs, is_fullscreen()
+            if was and not fs: det.reset()       # start fresh after a game
+            if fs != was and dry: log('fullscreen: detection paused' if fs else 'fullscreen ended: detecting again')
+        if fs:
+            for fd in select.select(list(fds), [], [], 0.5)[0]:
+                try: os.read(fd, EVT.size * 64)   # drain, ignore
+                except OSError: os.close(fd); fds.pop(fd, None)
+            det.reset(); continue
         r, _, _ = select.select(list(fds), [], [], 0.05 if det.down else 1.0)
         hit = None
         for fd in r:

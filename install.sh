@@ -33,6 +33,7 @@ fi
 install -m 755 "$HERE/bin/cat-lock-style" "$BIN/cat-lock-style"
 install -m 755 "$HERE/bin/cat-lock-sound" "$BIN/cat-lock-sound"
 install -m 755 "$HERE/bin/cat-lock-paws" "$BIN/cat-lock-paws"
+install -m 755 "$HERE/bin/cat-lock-screensaver" "$BIN/cat-lock-screensaver"
 install -m 644 "$HERE/plugin/CatLock.qml" "$PLUGIN/CatLock.qml"
 install -m 644 "$HERE/plugin/manifest.json" "$PLUGIN/manifest.json"
 install -m 644 "$HERE"/plugin/icons/*.png "$PLUGIN/icons/"

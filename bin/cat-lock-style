@@ -88,8 +88,8 @@ case "${1:-menu}" in
     declare -A OPTS=(
       [sound]="off hiss pssst harmonica tsk-tsk chime" [voice]="off ada cori robin sam"
       [lockphrase]="off hello-kitty cat-alert engaged oh-great" [unlockphrase]="off goodbye-kitty disengaged all-clear"
-      [autodetect]="off on" [sensitivity]="low normal high" [wallpaper]="off aging nap night plain" )
-    declare -A DEF=( [sound]=off [voice]=off [lockphrase]=hello-kitty [unlockphrase]=goodbye-kitty [autodetect]=off [sensitivity]=normal [wallpaper]=off )
+      [autodetect]="off on" [sensitivity]="low normal high" [screensaver]="off on" )
+    declare -A DEF=( [sound]=off [voice]=off [lockphrase]=hello-kitty [unlockphrase]=goodbye-kitty [autodetect]=off [sensitivity]=normal [screensaver]=off )
     key=${2:-}; [[ -n $key && -n ${OPTS[$key]:-} ]] || { echo "keys: ${!OPTS[*]}" >&2; exit 2; }
     if [[ $1 == get ]]; then v=$(cat "$DIR/$key" 2>/dev/null); [[ " ${OPTS[$key]} " == *" $v "* ]] && echo "$v" || echo "${DEF[$key]}"; exit 0; fi
     [[ " ${OPTS[$key]} " == *" ${3:-} "* ]] || { echo "$key: one of ${OPTS[$key]}" >&2; exit 2; }
