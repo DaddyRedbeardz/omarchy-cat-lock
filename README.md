@@ -20,7 +20,7 @@ Made by [Preston "Redbeardz" Miller](https://github.com/DaddyRedbeardz) in Oklah
 - **Short menu, full settings window (3.6).** Right-click the cat for a short dropdown: your style (click to expand the list), quick on/off toggles for Auto-detect, Sounds & voice and Screensaver while locked, and **Cat Lock Settings…**, which opens a normal floating window in your Omarchy theme with every option and previews.
 - **Auto-detect paws (3.6, off by default).** When a cat steps on one key and holds it (about 2 seconds), or walks or sits on the keys, it locks by itself. Sensitivity Low / Normal / High.
 - **Shoo sounds and voices (3.6, off by default).** A short hiss, pssst, harmonica whine, tsk-tsk or chime when it locks, and a spoken phrase for locking ("Hello kitty", "Cat alert!", "Cat lock engaged", "Oh great, it's the cat again") and unlocking ("Goodbye kitty", "Cat lock disengaged", "All clear"), in four voices.
-- **Screensaver while locked (3.6.1, off by default).** Shows your Omarchy screensaver while the keyboard is locked. The keyboard stays locked; unlock with c-a-t or the cat icon.
+- **Screensaver while locked (off by default).** Shows Preston's Catlock screensaver while the keyboard is locked: a "catlock" wordmark in Omarchy style and a small pixel cat that ages through 7 stages the longer the lock lasts. The keyboard stays locked; unlock with c-a-t or the cat icon.
 - **Survives sleep.** Close the lid and open it again and the lock is still on (see [how it works](#how-it-works)).
 
 The lock is *not* saved across a reboot or logging out. After a fresh start the keyboard always works.
@@ -114,7 +114,10 @@ Right-click the cat → **Cat Lock Settings…** (or run `omarchy-shell cat-lock
 
 **Sounds and voices** play through your normal speakers (`pw-play`, or `paplay`) at a moderate level, nothing loud and nothing ultrasonic. A voice only speaks if you pick a voice. "Oh great, it's the ___ again" fills in what your icon is: *the cat* for the 12 cats, *the bird* for the parrot, *the reptile* for the lizard and *the kid* for the baby.
 
-**Screensaver while locked:** when on, locking the keyboard starts Omarchy's screensaver, and unlocking stops it. If you move the touchpad, the screensaver hides but the keyboard stays locked. To use your own art, save a text file as `~/.config/omarchy/plugins/cat-lock/screensaver.txt` (Omarchy's screensaver branding tool makes these); it is shown with Omarchy's built-in screensaver. If that file is missing, your normal `omarchy-launch-screensaver` runs (the stock one, or your own replacement). Your screensaver settings and art are never changed.
+**Screensaver while locked:** when on, locking the keyboard starts the bundled **Catlock screensaver**, made by **Preston (Redbeardz)** with Antigravity, and unlocking stops it. It shows a "catlock" wordmark with slow Omarchy-style palette effects and a small pixel-art cat that ages with the lock time: tiny kitten (0), curious young cat (5 min), prime cat (20 min), chonky loaf (1 h), elder whiskers (2 h), legendary old cat (4 h), ancient wise cat (8 h). It follows your Omarchy theme colors. Moving the touchpad or clicking hides it; the keyboard stays locked. If you save your own text art as `~/.config/omarchy/plugins/cat-lock/screensaver.txt`, that is shown with Omarchy's built-in screensaver instead. Preview without locking: `cat-lock-screensaver preview 8 150` (8 seconds, starting at 150 lock minutes). The files are in [`plugin/screensavers/catlock/`](plugin/screensavers/catlock/); its own README explains the stages and options. The text-art versions in `txt/` also work with Omarchy's screensaver (`--input`). Your stock screensaver settings are not changed.
+
+![Catlock screensaver, tiny kitten](docs/images/catlock-screensaver-kitten.png)
+![Catlock screensaver, legendary old cat](docs/images/catlock-screensaver-legendary.png)
 
 
 **Auto-detect** runs `cat-lock-paws` while it is on. It reads the built-in keyboard's key events (it never blocks them), only in memory, never saved or logged, and runs the normal lock (`cat-lock on`) when it sees a paw. The rules are modeled on [pawsense](https://github.com/joeyvigil/pawsense):
@@ -216,7 +219,7 @@ The daemon runs as a temporary systemd **user** service, so nothing needs root, 
 | `bin/cat-lock-sound` | plays the shoo sound and voice clips on lock / unlock / detect, and previews |
 | `bin/cat-lock-paws` | auto-detect: the paw detector and watcher (`--watch` for a dry run) |
 | `tests/test_paws.py` | synthetic key-event tests for the paw detector |
-| `plugin/` | the Omarchy top-bar plugin: `manifest.json`, `CatLock.qml` (bar button, menu, settings window, screensaver while locked), `icons/`, `audio/` (sounds and voice clips, about 0.5 MB) |
+| `plugin/` | the Omarchy top-bar plugin: `manifest.json`, `CatLock.qml` (bar button, menu, settings window, screensaver while locked), `icons/`, `audio/` (sounds and voice clips, about 0.5 MB), `screensavers/catlock/` (Preston's Catlock screensaver) |
 | `tools/make_audio.sh` | rebuilds `plugin/audio/`: synthesizes the sounds and runs Piper for the voices |
 | `icons/src/`, `tools/` | the source SVGs for the parrot, lizard and baby (see [`icons/src/README.md`](icons/src/README.md)), and the scripts that build their pictures (`python3 tools/make_extra_icons.py`; needs `rsvg-convert` and ImageMagick) |
 | `config/devices.conf.example` | example keyboard include/exclude rules |
@@ -235,6 +238,7 @@ State files, if you want to peek: `~/.local/state/cat-lock/state.json` (locked o
 - **Paw detection rules:** modeled on [pawsense](https://github.com/joeyvigil/pawsense) by Joey Vigil (**MIT**). Reimplemented for this project in [`bin/cat-lock-paws`](bin/cat-lock-paws), no code copied.
 - **Voices:** generated with [Piper](https://github.com/OHF-Voice/piper1-gpl) text-to-speech (the clips are shipped; Piper itself is not). Voice models from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices): **Ada** = en_US "ljspeech" (trained on the [LJ Speech](https://keithito.com/LJ-Speech-Dataset/) dataset, **public domain**), **Cori** = en_GB "cori" (trained on [LibriVox](https://librivox.org) recordings, **public domain**), **Robin** and **Sam** = en_US "libritts_r" speakers 20 and 300 (trained on [LibriTTS-R](http://www.openslr.org/141/), **CC BY 4.0**). See [`tools/make_audio.sh`](tools/make_audio.sh).
 - **Shoo sounds:** synthesized for this project by [`tools/make_audio.sh`](tools/make_audio.sh), released under **CC0 1.0**.
+- **Catlock screensaver:** art and code by **Preston Miller (Redbeardz)**, made with Antigravity, bundled in [`plugin/screensavers/catlock/`](plugin/screensavers/catlock/) under this project's MIT license. The cat lock starts it without taking keyboard focus (one small change to its `shell.qml`).
 - **Lizard:** original artwork drawn for this project and released under **CC0 1.0** (public domain), generated by [`tools/draw_lizard.py`](tools/draw_lizard.py).
 - Built with Preston's Linux assistant. See [the story](docs/STORY.md).
 

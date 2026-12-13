@@ -702,7 +702,7 @@ BarWidget {
         }
 
         SectionTitle { text: "Screensaver while locked" }
-        Caption { width: parent.width; text: "Shows your Omarchy screensaver while the keyboard is locked. Move the touchpad or press a key on another keyboard to hide it; the keyboard stays locked. To use your own art, save it as ~/.config/omarchy/plugins/cat-lock/screensaver.txt (made with Omarchy's screensaver branding tool); otherwise your normal screensaver is used." }
+        Caption { width: parent.width; text: "Shows Preston's Catlock screensaver while the keyboard is locked: a \"catlock\" wordmark and a small pixel cat that grows older the longer the lock lasts. Move the touchpad to hide it; the keyboard stays locked. If you save your own art as ~/.config/omarchy/plugins/cat-lock/screensaver.txt, that is shown instead." }
         ChipRow {
           Chip { label: "Off"; on: !root.screensaverOn; onClicked: root.setKey("screensaver", "off") }
           Chip { label: "On"; on: root.screensaverOn; onClicked: root.setKey("screensaver", "on") }

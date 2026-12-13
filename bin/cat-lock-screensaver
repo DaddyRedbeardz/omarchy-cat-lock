@@ -1,38 +1,53 @@
 #!/bin/bash
-# cat-lock-screensaver: show Omarchy's screensaver while the keyboard is locked (off by default).
+# cat-lock-screensaver: show the cat lock screensaver while the keyboard is locked (off by default).
 #   cat-lock-screensaver watch     follow the lock (the bar starts one watcher)
 #   cat-lock-screensaver start | stop | status
-# Art: ~/.config/omarchy/plugins/cat-lock/screensaver.txt, shown with Omarchy's built-in
-# screensaver. If that file is missing, it runs omarchy-launch-screensaver as set up on this
-# computer (the stock one, or your own replacement). Never changes screensaver settings.
-# The keyboard stays locked: the lock daemon grabs it, and c-a-t still unlocks.
+#   cat-lock-screensaver preview [seconds] [minutes]   show it briefly without locking (default 8 s)
+# What it shows, in order:
+#   1. ~/.config/omarchy/plugins/cat-lock/screensaver.txt, if you saved one (Omarchy's built-in screensaver)
+#   2. Preston's Catlock screensaver, bundled in plugin/screensavers/catlock (aging pixel cat + wordmark)
+#   3. omarchy-launch-screensaver as set up on this computer
+# Never changes screensaver settings. The keyboard stays locked: the lock daemon grabs it, c-a-t still unlocks.
 set -u
 DIR="${XDG_STATE_HOME:-$HOME/.local/state}/cat-lock"
 BIN="$(dirname "$(readlink -f "$0")")"
 PLUGIN="$HOME/.config/omarchy/plugins/cat-lock"
 ART="$PLUGIN/screensaver.txt"
+CATLOCK="$PLUGIN/screensavers/catlock/shell.qml"
 PIDF="$DIR/screensaver.pid"
+SINCE="$DIR/locked-since"
 STOCK=/usr/lib/omarchy-screensaver/omarchy-screensaver
 mkdir -p "$DIR"
 
 enabled() { [[ "$(cat "$DIR/screensaver" 2>/dev/null)" == on ]]; }
 locked() { [[ "$("$BIN/cat-lock" status 2>/dev/null)" == locked ]]; }
-ours() { # pid of the screensaver we started, if still running
+ours() {
   local p; p=$(cat "$PIDF" 2>/dev/null) || return 1
   [[ -n $p ]] && kill -0 "$p" 2>/dev/null && echo "$p"
 }
-already_showing() { pgrep -f "omarchy-screensaver|omarchy-launch-screensaver" >/dev/null 2>&1; }
+already_showing() { pgrep -f "omarchy-screensaver|omarchy-launch-screensaver|screensavers/catlock/shell.qml" >/dev/null 2>&1; }
+locked_minutes() {
+  local t; t=$(cat "$SINCE" 2>/dev/null) || t=""
+  [[ $t =~ ^[0-9]+$ ]] || t=$(date +%s)
+  echo $(( ( $(date +%s) - t ) / 60 ))
+}
 
-start() {
-  enabled && locked || return 0
-  ours >/dev/null && return 0
-  already_showing && return 0          # e.g. the idle screensaver: leave it alone
+launch() { # minutes
   if [[ -s $ART && -x $STOCK ]]; then
     setsid "$STOCK" force --input "$ART" >/dev/null 2>&1 </dev/null &
+  elif [[ -f $CATLOCK ]] && command -v quickshell >/dev/null; then
+    CATLOCK_MINUTES="$1" CATLOCK_SPEED=1 CATLOCK_DEMO=0 CATLOCK_STAY=0 \
+      setsid quickshell -p "$CATLOCK" >/dev/null 2>&1 </dev/null &
   else
     setsid omarchy-launch-screensaver force >/dev/null 2>&1 </dev/null &
   fi
   echo $! > "$PIDF"
+}
+start() {
+  enabled && locked || return 0
+  ours >/dev/null && return 0
+  already_showing && return 0          # e.g. the idle screensaver: leave it alone
+  launch "$(locked_minutes)"
 }
 stop() {
   local p; if p=$(ours); then kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; fi
@@ -43,21 +58,30 @@ case "${1:-status}" in
   start) start ;;
   stop) stop ;;
   status) if ours >/dev/null; then echo showing; else echo hidden; fi ;;
+  preview)
+    secs="${2:-8}"; mins="${3:-0}"
+    if [[ -f $CATLOCK ]] && command -v quickshell >/dev/null; then
+      CATLOCK_MINUTES="$mins" CATLOCK_AUTO_QUIT_MS=$(( secs * 1000 )) timeout $(( secs + 5 )) quickshell -p "$CATLOCK" >/dev/null 2>&1
+    else
+      echo "bundled screensaver not found" >&2; exit 1
+    fi ;;
   watch)
     exec 8>"$DIR/.screensaver.lock"; flock -n 8 || exit 0
     trap 'stop; exit 0' TERM INT
     was=""
+    locked || rm -f "$SINCE"
     while true; do
-      if locked && enabled; then
-        [[ $was == locked ]] || start          # once per lock; if dismissed, it stays dismissed
+      if locked; then
+        [[ -f $SINCE ]] || date +%s > "$SINCE"
+        if enabled; then [[ $was == locked ]] || start; fi   # once per lock; dismissed stays dismissed
         was=locked
       else
         [[ $was == locked ]] && stop
         ours >/dev/null && stop
+        rm -f "$SINCE"
         was=unlocked
       fi
       sleep 1
     done ;;
-  *) echo "usage: cat-lock-screensaver watch|start|stop|status" >&2; exit 2 ;;
+  *) echo "usage: cat-lock-screensaver watch|start|stop|status|preview [seconds] [minutes]" >&2; exit 2 ;;
 esac
-

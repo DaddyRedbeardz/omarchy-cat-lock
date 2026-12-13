@@ -38,6 +38,7 @@ install -m 644 "$HERE/plugin/CatLock.qml" "$PLUGIN/CatLock.qml"
 install -m 644 "$HERE/plugin/manifest.json" "$PLUGIN/manifest.json"
 install -m 644 "$HERE"/plugin/icons/*.png "$PLUGIN/icons/"
 rm -rf "$PLUGIN/audio" && cp -R "$HERE/plugin/audio" "$PLUGIN/audio"
+rm -rf "$PLUGIN/screensavers" && cp -R "$HERE/plugin/screensavers" "$PLUGIN/screensavers"
 
 omarchy-plugin-validate "$PLUGIN"
 omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true

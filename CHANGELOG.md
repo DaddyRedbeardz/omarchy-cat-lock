@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.0
+- **Preston's Catlock screensaver bundled.** "Screensaver while locked" now shows Preston's own screensaver: a "catlock" wordmark with Omarchy-style effects and a pixel cat that ages through 7 stages with the lock time. It is copied into `plugin/screensavers/catlock/` and installed with the plugin, so one download covers everything. It runs without taking keyboard focus, and starts at the real lock time.
+- Order of choice: a personal `~/.config/omarchy/plugins/cat-lock/screensaver.txt` if present, otherwise the bundled Catlock screensaver, otherwise `omarchy-launch-screensaver`.
+- New: `cat-lock-screensaver preview [seconds] [minutes]` shows it briefly without locking.
+
 ## 3.6.1
 - **Auto-detect: single-key hold.** Cats usually step on one key and hold it, so any single key held continuously for 2.0 s (Normal; 1.5 s High, 3.0 s Low) now locks. Arrows, space, backspace, delete, Enter / keypad Enter, Tab, Escape, modifiers, Caps Lock, Num/Scroll Lock, Pause and the function keys don't count. Auto-repeat doesn't restart the timer.
 - **Auto-detect pauses while the focused window is fullscreen** (games, videos), checked with `hyprctl activewindow -j` about every 1.5 s.

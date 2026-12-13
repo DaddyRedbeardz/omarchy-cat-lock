@@ -1,0 +1,90 @@
+#!/bin/bash
+# catlock-screensaver: Omarchy-matching screensaver for Catlock with an aging pixel cat.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+MODE="wayland"
+DEMO=0
+STAY=0
+STAGE=""
+MINUTES=""
+SPEED=""
+EFFECT=""
+
+usage() {
+  cat <<'EOF'
+Usage: catlock-screensaver [options]
+
+Omarchy-matching screensaver with the block-art "catlock" wordmark and a small
+pixel cat that ages from Tiny Kitten to Ancient Wise Cat.
+
+Options:
+  --demo                 Cycle rapidly through all 7 life stages (~34s loop)
+  --stage <name|1-7>     Pin a life stage:
+                           kitten (1), young (2), adult (3), chonky (4),
+                           elder (5), legendary (6), ancient (7)
+  --minutes <N>          Start at simulated elapsed lock minutes (e.g. 240)
+  --speed <mult>         Aging speed multiplier (e.g. 60 = 1 cat-min/sec)
+  --effect <name>        Wordmark effect: auto|beams|waves|rain|decrypt|colorshift
+  --windowed             Open in a floating preview window instead of fullscreen
+  --stay                 Stay open until Esc/Q (enables 1-7 stage keys & E effect)
+  --omarchy-native       Launch Omarchy's built-in ttfx screensaver binary on the
+                         generated Unicode text art for the selected --stage
+  -h, --help             Show this help
+EOF
+}
+
+while (($# > 0)); do
+  case "$1" in
+    --demo) DEMO=1 ;;
+    --stay) STAY=1 ;;
+    --windowed) MODE="windowed" ;;
+    --omarchy-native) MODE="omarchy" ;;
+    --stage)
+      shift; [[ $# -gt 0 ]] || { echo "Missing value for --stage" >&2; exit 2; }
+      STAGE="$1" ;;
+    --minutes)
+      shift; [[ $# -gt 0 ]] || { echo "Missing value for --minutes" >&2; exit 2; }
+      MINUTES="$1" ;;
+    --speed)
+      shift; [[ $# -gt 0 ]] || { echo "Missing value for --speed" >&2; exit 2; }
+      SPEED="$1" ;;
+    --effect)
+      shift; [[ $# -gt 0 ]] || { echo "Missing value for --effect" >&2; exit 2; }
+      EFFECT="$1" ;;
+    -h|--help)
+      usage; exit 0 ;;
+    *)
+      echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+if [[ "$MODE" == "omarchy" ]]; then
+  txt="$HERE/txt/catlock-${STAGE:-adult}.txt"
+  if [[ ! -f "$txt" ]]; then
+    echo "Unknown stage '$STAGE' (expected kitten, young, adult, chonky, elder, legendary, ancient)" >&2
+    exit 2
+  fi
+  exec /usr/lib/omarchy-screensaver/omarchy-screensaver force --input "$txt"
+fi
+
+if [[ "$MODE" == "windowed" ]]; then
+  args=("$HERE/window.qml")
+  [[ "$DEMO" == "1" ]] && args+=(--demo)
+  [[ -n "$STAGE" ]] && args+=(--stage "$STAGE")
+  [[ -n "$MINUTES" ]] && args+=(--minutes "$MINUTES")
+  [[ -n "$SPEED" ]] && args+=(--speed "$SPEED")
+  [[ -n "$EFFECT" ]] && args+=(--effect "$EFFECT")
+  export QML_XHR_ALLOW_FILE_READ=1
+  exec qml6 "${args[@]}"
+fi
+
+export CATLOCK_DEMO="$DEMO"
+export CATLOCK_STAY="$STAY"
+export CATLOCK_STAGE="$STAGE"
+export CATLOCK_MINUTES="${MINUTES:-0}"
+export CATLOCK_SPEED="${SPEED:-1}"
+export CATLOCK_EFFECT="${EFFECT:-auto}"
+
+exec quickshell -p "$HERE/shell.qml"
