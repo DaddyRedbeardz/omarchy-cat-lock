@@ -1,61 +1,127 @@
 #!/bin/bash
-# cat-lock-screensaver: show the cat lock screensaver while the keyboard is locked (off by default).
+# cat-lock-screensaver: show the bundled Catlock screensaver while the keyboard is locked (off by default).
 #   cat-lock-screensaver watch     follow the lock (the bar starts one watcher)
 #   cat-lock-screensaver start | stop | status
 #   cat-lock-screensaver preview [seconds] [minutes]   show it briefly without locking (default 8 s)
-# What it shows, in order:
-#   1. ~/.config/omarchy/plugins/cat-lock/screensaver.txt, if you saved one (Omarchy's built-in screensaver)
-#   2. The bundled Catlock screensaver in plugin/screensavers/catlock (aging pixel cat + wordmark)
-#   3. omarchy-launch-screensaver as set up on this computer
+# 3.7.3:
+# - Only the bundled Catlock screensaver (plugin/screensavers/catlock, a Quickshell process of our own)
+#   is ever started. Omarchy's own screensaver, its launcher and the idle service are never started,
+#   stopped or looked at. While the keyboard is unlocked, Omarchy's screensaver works as set up.
+# - The watcher only tracks the PID (plus its start time, against PID reuse) of the process it started
+#   itself, and only ever signals that one process and its children.
+# - While locked it stays up: pointer input never dismisses it. If it dies while still locked it is
+#   brought back after a delay that doubles (3, 6, 12 ... up to 60 s), and at most 8 times per lock,
+#   so it can never loop wildly. It closes promptly on unlock.
 # Never changes screensaver settings. The keyboard stays locked: the lock daemon grabs it, c-a-t still unlocks.
 set -u
 DIR="${XDG_STATE_HOME:-$HOME/.local/state}/cat-lock"
 BIN="$(dirname "$(readlink -f "$0")")"
 PLUGIN="$HOME/.config/omarchy/plugins/cat-lock"
-ART="$PLUGIN/screensaver.txt"
 CATLOCK="$PLUGIN/screensavers/catlock/shell.qml"
 PIDF="$DIR/screensaver.pid"
 SINCE="$DIR/locked-since"
-STOCK=/usr/lib/omarchy-screensaver/omarchy-screensaver
 mkdir -p "$DIR"
+
+# Timing (seconds; tests may shorten these)
+POLL="${CATLOCK_POLL:-0.5}"                     # how often the watcher checks the lock
+RELAUNCH_DELAY="${CATLOCK_RELAUNCH_DELAY:-3}"   # first wait before bringing it back
+MAX_DELAY="${CATLOCK_MAX_DELAY:-60}"            # backoff cap
+MAX_RELAUNCH="${CATLOCK_MAX_RELAUNCH:-8}"       # most relaunches per lock
+HEALTHY="${CATLOCK_HEALTHY:-60}"                # ran this long -> backoff resets
 
 enabled() { [[ "$(cat "$DIR/screensaver" 2>/dev/null)" == on ]]; }
 locked() { [[ "$("$BIN/cat-lock" status 2>/dev/null)" == locked ]]; }
-ours() {
-  local p; p=$(cat "$PIDF" 2>/dev/null) || return 1
-  [[ -n $p ]] && kill -0 "$p" 2>/dev/null && echo "$p"
+now() { date +%s; }
+
+starttime() { local s; s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1; s=${s##*) }; set -- $s; echo "${20}"; }
+procstate() { local s; s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1; s=${s##*) }; echo "${s%% *}"; }
+
+ours() {  # prints the pid of the screensaver WE started, if it is still that same live process
+  local p st
+  { read -r p st < "$PIDF"; } 2>/dev/null || return 1
+  [[ ${p:-} =~ ^[0-9]+$ && -n ${st:-} ]] || return 1
+  kill -0 "$p" 2>/dev/null || return 1
+  [[ "$(procstate "$p")" == Z ]] && return 1
+  [[ "$(starttime "$p")" == "$st" ]] || return 1
+  echo "$p"
 }
-already_showing() { pgrep -f "omarchy-screensaver|omarchy-launch-screensaver|screensavers/catlock/shell.qml" >/dev/null 2>&1; }
 locked_minutes() {
   local t; t=$(cat "$SINCE" 2>/dev/null) || t=""
-  [[ $t =~ ^[0-9]+$ ]] || t=$(date +%s)
-  echo $(( ( $(date +%s) - t ) / 60 ))
+  [[ $t =~ ^[0-9]+$ ]] || t=$(now)
+  echo $(( ( $(now) - t ) / 60 ))
 }
 
-launch() { # minutes
-  if [[ -s $ART && -x $STOCK ]]; then
-    setsid "$STOCK" force --input "$ART" >/dev/null 2>&1 </dev/null &
-  elif [[ -f $CATLOCK ]] && command -v quickshell >/dev/null; then
+launch() { # minutes; starts only our own bundled Catlock screensaver
+  launched_at=$(now)
+  if [[ -f $CATLOCK ]] && command -v quickshell >/dev/null; then
     CATLOCK_MINUTES="$1" CATLOCK_SPEED=1 CATLOCK_DEMO=0 CATLOCK_STAY=0 \
       setsid quickshell -p "$CATLOCK" >/dev/null 2>&1 </dev/null &
+    local p=$! st=""
+    for _ in 1 2 3 4 5 6 7 8 9 10; do st=$(starttime "$p") && break; sleep 0.05; done
+    echo "$p ${st:-none}" > "$PIDF"
   else
-    setsid omarchy-launch-screensaver force >/dev/null 2>&1 </dev/null &
+    echo "0 none" > "$PIDF"      # nothing to show; counts as a failed start (backed off)
   fi
-  echo $! > "$PIDF"
 }
-start() {
-  enabled && locked || return 0
-  ours >/dev/null && return 0
-  already_showing && return 0          # e.g. the idle screensaver: leave it alone
-  launch "$(locked_minutes)"
-}
-stop() {
-  local p; if p=$(ours); then kill "$p" 2>/dev/null; pkill -P "$p" 2>/dev/null; fi
+
+kids() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do echo "$c"; kids "$c"; done; }
+stop() {  # stop only the process we started (and its children); nothing else is touched
+  local p list
+  if p=$(ours); then
+    list=$(kids "$p")
+    kill "$p" 2>/dev/null
+    [[ -n $list ]] && kill $list 2>/dev/null
+  fi
   rm -f "$PIDF"
 }
 
+# ---- keep-alive bookkeeping (watcher only) ----
+starts=0          # how many times we started it during this lock
+relaunches=0
+delay=$RELAUNCH_DELAY
+next_try=0
+launched_at=0
+was_running=0
+gave_up_logged=0
+reset_keepalive() {
+  starts=0; relaunches=0; delay=$RELAUNCH_DELAY; next_try=0; was_running=0; gave_up_logged=0
+  rm -f "$PIDF"
+}
+
+do_launch() {
+  local t
+  if (( starts > 0 )); then relaunches=$(( relaunches + 1 )); fi
+  starts=$(( starts + 1 ))
+  launch "$(locked_minutes)"
+  if ours >/dev/null; then was_running=1; else was_running=0; fi
+  next_try=$(( $(now) + delay ))   # only matters if this start dies before we ever see it running
+  if (( ! was_running )); then delay=$(( delay * 2 )); (( delay > MAX_DELAY )) && delay=$MAX_DELAY; fi
+}
+
+keepalive() {  # each tick while locked and enabled
+  local t; t=$(now)
+  if ours >/dev/null; then was_running=1; return 0; fi
+  if (( was_running )); then
+    was_running=0                                   # it just went away while still locked
+    if (( t - launched_at >= HEALTHY )); then delay=$RELAUNCH_DELAY; fi
+    next_try=$(( t + delay ))
+    delay=$(( delay * 2 )); (( delay > MAX_DELAY )) && delay=$MAX_DELAY
+    return 0
+  fi
+  if (( starts == 0 )); then do_launch; return 0; fi  # first start of this lock: right away
+  (( t >= next_try )) || return 0
+  if (( relaunches >= MAX_RELAUNCH )); then
+    if (( ! gave_up_logged )); then
+      logger -t cat-lock "screensaver stopped $MAX_RELAUNCH times during this lock; not restarting it again until the next lock" 2>/dev/null
+      gave_up_logged=1
+    fi
+    return 0
+  fi
+  do_launch
+}
+
 case "${1:-status}" in
-  start) start ;;
+  start) if enabled && locked && ! ours >/dev/null; then launch "$(locked_minutes)"; fi ;;
   stop) stop ;;
   status) if ours >/dev/null; then echo showing; else echo hidden; fi ;;
   preview)
@@ -69,19 +135,23 @@ case "${1:-status}" in
     exec 8>"$DIR/.screensaver.lock"; flock -n 8 || exit 0
     trap 'stop; exit 0' TERM INT
     was=""
+    ours >/dev/null && stop          # leftover from an earlier watcher, only if still that process
+    rm -f "$PIDF"
     locked || rm -f "$SINCE"
     while true; do
       if locked; then
-        [[ -f $SINCE ]] || date +%s > "$SINCE"
-        if enabled; then [[ $was == locked ]] || start; fi   # once per lock; dismissed stays dismissed
+        [[ -f $SINCE ]] || now > "$SINCE"
+        [[ $was == locked ]] || reset_keepalive
+        if enabled; then keepalive; else ours >/dev/null && stop; fi
         was=locked
       else
-        [[ $was == locked ]] && stop
-        ours >/dev/null && stop
-        rm -f "$SINCE"
+        if [[ $was == locked ]] || ours >/dev/null; then stop; fi
+        rm -f "$SINCE" "$PIDF"
+        reset_keepalive
         was=unlocked
       fi
-      sleep 1
+      sleep "$POLL"
     done ;;
   *) echo "usage: cat-lock-screensaver watch|start|stop|status|preview [seconds] [minutes]" >&2; exit 2 ;;
 esac
+

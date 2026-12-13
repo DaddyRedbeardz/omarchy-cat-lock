@@ -108,30 +108,14 @@ ShellRoot {
         }
       }
 
+      // cat-lock 3.7.3: pointer motion, clicks and scrolls never dismiss the screensaver.
+      // The MouseArea swallows them, so a cat on the touchpad can't click anything underneath.
       MouseArea {
         anchors.fill: parent
         hoverEnabled: true
+        acceptedButtons: Qt.AllButtons
         cursorShape: Qt.BlankCursor
-        onClicked: if (!root.stayMode) Qt.quit()
-        onPositionChanged: function(mouse) {
-          if (root.stayMode) return;
-          if (Date.now() - win.shownAt < 750) {
-            win.lastX = mouse.x;
-            win.lastY = mouse.y;
-            return;
-          }
-          if (win.lastX < 0) {
-            win.lastX = mouse.x;
-            win.lastY = mouse.y;
-            return;
-          }
-          var step = Math.abs(mouse.x - win.lastX) + Math.abs(mouse.y - win.lastY);
-          win.lastX = mouse.x;
-          win.lastY = mouse.y;
-          if (step === 0 || step > 200) return;
-          win.traveled += step;
-          if (win.traveled >= 16) Qt.quit();
-        }
+        onWheel: function(wheel) { wheel.accepted = true }
       }
     }
   }
