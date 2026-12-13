@@ -1,4 +1,6 @@
-# 🐱 Omarchy Cat Lock
+<img src="icons/logo/catlock-logo-128.png" alt="Catlock logo" width="72" align="left">
+
+# Omarchy Cat Lock
 
 **A cat button for the Omarchy top bar. Click it and the laptop keyboard goes to sleep, so cats can walk all over it and nothing gets typed.**
 
@@ -19,7 +21,7 @@ Made by [DaddyRedbeardz](https://github.com/DaddyRedbeardz) in Oklahoma City, fo
 - **Outline: Off, White or Black.** Same menu, bottom row. A black cat on a dark bar is hard to see; the White outline fixes that.
 - **Short menu, full settings window (3.6).** Right-click the cat for a short dropdown: your style (click to expand the list), quick on/off toggles for Auto-detect, Sounds & voice and Screensaver while locked, and **Cat Lock Settings…**, which opens a normal floating window in your Omarchy theme with every option and previews.
 - **Auto-detect paws (3.6, off by default).** When a cat steps on one key and holds it (about 2 seconds), or walks or sits on the keys, it locks by itself. Sensitivity Low / Normal / High.
-- **Shoo sounds and voices (3.6, off by default).** A short hiss, pssst, harmonica whine, tsk-tsk or chime when it locks, and a spoken phrase for locking ("Hello kitty", "Cat alert!", "Cat lock engaged", "Oh great, it's the cat again") and unlocking ("Goodbye kitty", "Cat lock disengaged", "All clear"), in four voices.
+- **Alert sounds and voices (3.6, off by default).** A short pssst, harmonica whine, tsk-tsk or chime when it locks, and a spoken phrase for locking ("Hello kitty", "Cat alert!", "Cat lock engaged", "Oh great, it's the cat again") and unlocking ("Goodbye kitty", "Cat lock disengaged", "All clear"), in four voices.
 - **Screensaver while locked (off by default).** Shows DaddyRedbeardz's Catlock screensaver while the keyboard is locked: a "catlock" wordmark in Omarchy style and a small pixel cat that ages through 7 stages the longer the lock lasts. The keyboard stays locked; unlock with c-a-t or the cat icon.
 - **Survives sleep.** Close the lid and open it again and the lock is still on (see [how it works](#how-it-works)).
 
@@ -104,13 +106,15 @@ Right-click the cat → **Cat Lock Settings…** (or run `omarchy-shell cat-lock
 | Setting | Choices | Default |
 |---|---|---|
 | Style / Outline | 15 styles; Off, White, Black | Classic, Off |
-| Shoo sound | Off, Hiss, Pssst, Harmonica, Tsk tsk, Chime (click to hear it) | Off |
-| Voice | Off, Ada (US), Cori (UK), Robin (US), Sam (US) (click to hear it) | Off |
-| When it locks | Off, Hello kitty, Cat alert!, Cat lock engaged, Oh great, it's the ___ again | Hello kitty |
-| When it unlocks | Off, Goodbye kitty, Cat lock disengaged, All clear | Goodbye kitty |
+| Alert sound | Off, Pssst, Harmonica, Tsk tsk, Chime (pick from a dropdown to hear it) | Off |
+| Voice | Off, Ada (US), Cori (UK), Robin (US), Sam (US) (pick from a dropdown to hear it) | Off |
+| When it locks | Off, Hello kitty, Cat alert!, Cat lock engaged, Oh great, it's the ___ again (dropdown) | Off |
+| When it unlocks | Off, Goodbye kitty, Cat lock disengaged, All clear (dropdown) | Off |
 | Screensaver while locked | Off / On | Off |
 | Auto-detect | Off / On, sensitivity Low / Normal / High | Off, Normal |
 | Icon visibility | Always show, Hide until hover | Always show |
+
+Since 3.7.2 the sound, voice and phrase pickers are dropdown boxes, and on a fresh install the alert sound, the voice and both phrases are all **Off**, so nothing plays until you turn something on. Updating keeps whatever you had already chosen. The **Hiss** sound from 3.6 was removed in 3.7.2; if it was your saved sound, it becomes Off.
 
 **Sounds and voices** play through your normal speakers (`pw-play`, or `paplay`) at a moderate level, nothing loud and nothing ultrasonic. A voice only speaks if you pick a voice. "Oh great, it's the ___ again" fills in what your icon is: *the cat* for the 12 cats, *the bird* for the parrot, *the reptile* for the lizard and *the kid* for the baby.
 
@@ -216,7 +220,7 @@ The daemon runs as a temporary systemd **user** service, so nothing needs root, 
 | `bin/cat-lock` | `toggle`, `on`, `off`, `status`; starts the daemon and handles the notice |
 | `bin/cat-lock-daemon` | grabs the built-in keyboard, watches for c-a-t |
 | `bin/cat-lock-style` | choose the cat, outline and every setting from a terminal (`set` / `get`) |
-| `bin/cat-lock-sound` | plays the shoo sound and voice clips on lock / unlock / detect, and previews |
+| `bin/cat-lock-sound` | plays the alert sound and voice clips on lock / unlock / detect, and previews |
 | `bin/cat-lock-paws` | auto-detect: the paw detector and watcher (`--watch` for a dry run) |
 | `tests/test_paws.py` | synthetic key-event tests for the paw detector |
 | `plugin/` | the Omarchy top-bar plugin: `manifest.json`, `CatLock.qml` (bar button, menu, settings window, screensaver while locked), `icons/`, `audio/` (sounds and voice clips, about 0.5 MB), `screensavers/catlock/` (DaddyRedbeardz's Catlock screensaver) |
@@ -232,12 +236,13 @@ State files, if you want to peek: `~/.local/state/cat-lock/state.json` (locked o
 ## Credits and license
 
 - Code: **MIT License**, see [LICENSE](LICENSE). Use it, change it, share it.
+- **Catlock logo:** drawn for this project for 3.7.2 and released under **CC0 1.0**: the classic cat silhouette (Pinhead Map Icons, CC0, see below) sitting in front of a padlock, in the Omarchy theme colors. Source: `icons/logo/catlock-logo.svg`; PNGs at 16, 32, 48, 128 and 256 px are beside it. The installer puts it in the hicolor icon theme, adds a **Cat Lock Settings** launcher entry, and gives the settings window's title bar the logo instead of Quickshell's generic gear (through a user `org.quickshell.desktop` entry, which it only writes if you don't already have your own).
 - **Cat silhouette:** "cat sitting" from [Pinhead Map Icons](https://github.com/waysidemapping/pinhead) by Quincy Morgan, **CC0 1.0 (public domain)**, fetched via the Iconify API. The source SVG is in [`icons/`](icons/pinhead-cat-sitting-source.svg). The color styles (Tabby, Siamese, Persian, Gray, Black, White, Orange, Calico, Tuxedo, Tortoiseshell, Russian Blue) are recolors of that silhouette made for this project.
 - **Parrot:** silhouette from the "parrot" icon in the same [Pinhead Map Icons](https://github.com/waysidemapping/pinhead) set by Quincy Morgan, **CC0 1.0 (public domain)**. Colors (green body, red head, blue wing, yellow beak) added for this project; see [`tools/make_extra_icons.py`](tools/make_extra_icons.py).
 - **Baby:** the 👶 emoji (U+1F476) from [Twemoji](https://github.com/jdecked/twemoji), graphics © Twitter, Inc and other contributors, licensed under [**CC-BY 4.0**](https://creativecommons.org/licenses/by/4.0/). Used as is, only scaled to the icon size and given the same outline rings as the other styles.
 - **Paw detection rules:** modeled on [pawsense](https://github.com/joeyvigil/pawsense) by Joey Vigil (**MIT**). Reimplemented for this project in [`bin/cat-lock-paws`](bin/cat-lock-paws), no code copied.
 - **Voices:** generated with [Piper](https://github.com/OHF-Voice/piper1-gpl) text-to-speech (the clips are shipped; Piper itself is not). Voice models from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices): **Ada** = en_US "ljspeech" (trained on the [LJ Speech](https://keithito.com/LJ-Speech-Dataset/) dataset, **public domain**), **Cori** = en_GB "cori" (trained on [LibriVox](https://librivox.org) recordings, **public domain**), **Robin** and **Sam** = en_US "libritts_r" speakers 20 and 300 (trained on [LibriTTS-R](http://www.openslr.org/141/), **CC BY 4.0**). See [`tools/make_audio.sh`](tools/make_audio.sh).
-- **Shoo sounds:** synthesized for this project by [`tools/make_audio.sh`](tools/make_audio.sh), released under **CC0 1.0**.
+- **Alert sounds:** synthesized for this project by [`tools/make_audio.sh`](tools/make_audio.sh), released under **CC0 1.0**.
 - **Catlock screensaver:** art and code by **DaddyRedbeardz**, made with Antigravity, bundled in [`plugin/screensavers/catlock/`](plugin/screensavers/catlock/) under this project's MIT license. The cat lock starts it without taking keyboard focus (one small change to its `shell.qml`).
 - **Lizard:** original artwork drawn for this project and released under **CC0 1.0** (public domain), generated by [`tools/draw_lizard.py`](tools/draw_lizard.py).
 - Built with DaddyRedbeardz's Linux assistant. See [the story](docs/STORY.md).

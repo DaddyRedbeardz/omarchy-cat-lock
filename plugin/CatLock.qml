@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -36,10 +37,11 @@ BarWidget {
   // ---- 3.6 settings (files in ~/.local/state/cat-lock, written by cat-lock-style set) ----
   function opt(file, allowed, def) {
     var v = String(file.text || "").trim().toLowerCase()
+    if (v === "hiss") v = "off"   // 3.7.2: Hiss was removed
     return allowed.indexOf(v) >= 0 ? v : def
   }
-  readonly property var soundIds: ["off", "hiss", "pssst", "harmonica", "tsk-tsk", "chime"]
-  readonly property var soundLabels: ({"off": "Off", "hiss": "Hiss", "pssst": "Pssst", "harmonica": "Harmonica", "tsk-tsk": "Tsk tsk", "chime": "Chime"})
+  readonly property var soundIds: ["off", "pssst", "harmonica", "tsk-tsk", "chime"]
+  readonly property var soundLabels: ({"off": "Off", "pssst": "Pssst", "harmonica": "Harmonica", "tsk-tsk": "Tsk tsk", "chime": "Chime"})
   readonly property var voiceIds: ["off", "ada", "cori", "robin", "sam"]
   readonly property var voiceLabels: ({"off": "Off", "ada": "Ada (US)", "cori": "Cori (UK)", "robin": "Robin (US)", "sam": "Sam (US)"})
   readonly property var lockPhraseIds: ["off", "hello-kitty", "cat-alert", "engaged", "oh-great"]
@@ -52,8 +54,8 @@ BarWidget {
   }
   readonly property string sound: opt(soundFile, soundIds, "off")
   readonly property string voice: opt(voiceFile, voiceIds, "off")
-  readonly property string lockPhrase: opt(lockPhraseFile, lockPhraseIds, "hello-kitty")
-  readonly property string unlockPhrase: opt(unlockPhraseFile, unlockPhraseIds, "goodbye-kitty")
+  readonly property string lockPhrase: opt(lockPhraseFile, lockPhraseIds, "off")
+  readonly property string unlockPhrase: opt(unlockPhraseFile, unlockPhraseIds, "off")
   readonly property bool autodetect: opt(autodetectFile, ["off", "on"], "off") === "on"
   readonly property string sensitivity: opt(sensitivityFile, ["low", "normal", "high"], "normal")
   readonly property bool screensaverOn: opt(screensaverFile, ["off", "on"], "off") === "on"
@@ -589,6 +591,96 @@ BarWidget {
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
   }
+  // Themed dropdown (combo box) for the Sounds & voices section. Uses Qt's Popup so the
+  // open list floats above the scrolling content instead of being clipped by it.
+  component DropDown: Item {
+    id: dd
+    property var ids: []
+    property var labels: []          // same order as ids
+    property string current: ""
+    readonly property bool opened: popup.opened
+    signal picked(string id)
+    readonly property int currentIndex: Math.max(0, ids.indexOf(current))
+    width: 340
+    height: box.implicitHeight
+
+    Rectangle {
+      id: box
+      width: dd.width
+      implicitHeight: boxText.implicitHeight + 16
+      radius: 6
+      color: boxMouse.containsMouse || dd.opened ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.10) : "transparent"
+      border.width: 1
+      border.color: dd.opened ? Commons.Color.accent : Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.35)
+      Text {
+        id: boxText
+        anchors.verticalCenter: parent.verticalCenter
+        x: 12
+        width: parent.width - 40
+        elide: Text.ElideRight
+        text: dd.labels[dd.currentIndex] || ""
+        textFormat: Text.PlainText
+        color: Commons.Color.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+      }
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right
+        anchors.rightMargin: 12
+        text: dd.opened ? "▴" : "▾"
+        color: Commons.Color.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+      }
+      MouseArea { id: boxMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+        onClicked: popup.opened ? popup.close() : popup.open() }
+    }
+
+    Popup {
+      id: popup
+      y: box.height + 4
+      width: dd.width
+      padding: 4
+      closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+      background: Rectangle {
+        radius: 6
+        color: Commons.Color.background
+        border.width: 1
+        border.color: Commons.Color.accent
+      }
+      contentItem: Column {
+        Repeater {
+          model: dd.ids
+          delegate: Rectangle {
+            id: opt
+            required property string modelData
+            required property int index
+            width: dd.width - 8
+            height: optText.implicitHeight + 12
+            radius: 4
+            color: optMouse.containsMouse ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.25)
+                   : (opt.modelData === dd.current ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.08) : "transparent")
+            Text {
+              id: optText
+              anchors.verticalCenter: parent.verticalCenter
+              x: 10
+              text: (opt.modelData === dd.current ? "✓  " : "    ") + (dd.labels[opt.index] || opt.modelData)
+              textFormat: Text.PlainText
+              color: Commons.Color.foreground
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+            }
+            MouseArea {
+              id: optMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+              onClicked: { popup.close(); dd.picked(opt.modelData) }
+            }
+          }
+        }
+      }
+    }
+  }
+
   component Chip: Rectangle {
     id: chip
     property string label: ""
@@ -633,10 +725,21 @@ BarWidget {
         width: settingsWindow.width - 56
         spacing: 10
 
-        Text {
-          text: "Cat Lock Settings"
-          color: Commons.Color.foreground
-          font.family: Style.font.family; font.pixelSize: Style.font.title; font.bold: true
+        Row {
+          spacing: 12
+          Image {
+            source: Qt.resolvedUrl("icons/catlock-logo.svg")
+            sourceSize: Qt.size(64, 64)
+            width: 32; height: 32
+            smooth: true; mipmap: true
+            anchors.verticalCenter: parent.verticalCenter
+          }
+          Text {
+            text: "Cat Lock Settings"
+            color: Commons.Color.foreground
+            anchors.verticalCenter: parent.verticalCenter
+            font.family: Style.font.family; font.pixelSize: Style.font.title; font.bold: true
+          }
         }
         Caption { width: parent.width; text: "Left-click the cat (or press " + root.lockShortcut + ") to lock. Type c-a-t or click the cat to unlock." }
 
@@ -667,38 +770,34 @@ BarWidget {
         }
 
         SectionTitle { text: "Sounds & voices" }
-        Caption { width: parent.width; text: "A short sound when a cat is caught or the keyboard locks, and a voice for locking and unlocking. Click one to pick it and hear it. Plays through your normal speakers at a moderate level." }
-        Caption { text: "Shoo sound" }
-        ChipRow {
-          Repeater {
-            model: root.soundIds
-            delegate: Chip { required property var modelData; label: root.soundLabels[modelData]; on: root.sound === modelData
-              onClicked: { root.setKey("sound", modelData); root.preview("preview-sound", modelData) } }
-          }
+        Caption { width: parent.width; text: "A short sound when a cat is caught or the keyboard locks, and a voice for locking and unlocking. Pick one from the list to choose it and hear it (Off plays nothing). Plays through your normal speakers at a moderate level." }
+        Caption { text: "Alert sound" }
+        DropDown {
+          ids: root.soundIds
+          labels: root.soundIds.map(function(id) { return root.soundLabels[id] })
+          current: root.sound
+          onPicked: function(id) { root.setKey("sound", id); root.preview("preview-sound", id) }
         }
         Caption { text: "Voice" }
-        ChipRow {
-          Repeater {
-            model: root.voiceIds
-            delegate: Chip { required property var modelData; label: root.voiceLabels[modelData]; on: root.voice === modelData
-              onClicked: { root.setKey("voice", modelData); root.preview("preview-voice", modelData) } }
-          }
+        DropDown {
+          ids: root.voiceIds
+          labels: root.voiceIds.map(function(id) { return root.voiceLabels[id] })
+          current: root.voice
+          onPicked: function(id) { root.setKey("voice", id); root.preview("preview-voice", id) }
         }
         Caption { text: "When it locks" }
-        ChipRow {
-          Repeater {
-            model: root.lockPhraseIds
-            delegate: Chip { required property var modelData; label: root.phraseLabel(modelData); on: root.lockPhrase === modelData
-              onClicked: { root.setKey("lockphrase", modelData); root.preview("preview-phrase", "lock", modelData) } }
-          }
+        DropDown {
+          ids: root.lockPhraseIds
+          labels: root.lockPhraseIds.map(function(id) { return root.phraseLabel(id) })
+          current: root.lockPhrase
+          onPicked: function(id) { root.setKey("lockphrase", id); root.preview("preview-phrase", "lock", id) }
         }
         Caption { text: "When it unlocks" }
-        ChipRow {
-          Repeater {
-            model: root.unlockPhraseIds
-            delegate: Chip { required property var modelData; label: root.phraseLabel(modelData); on: root.unlockPhrase === modelData
-              onClicked: { root.setKey("unlockphrase", modelData); root.preview("preview-phrase", "unlock", modelData) } }
-          }
+        DropDown {
+          ids: root.unlockPhraseIds
+          labels: root.unlockPhraseIds.map(function(id) { return root.phraseLabel(id) })
+          current: root.unlockPhrase
+          onPicked: function(id) { root.setKey("unlockphrase", id); root.preview("preview-phrase", "unlock", id) }
         }
 
         SectionTitle { text: "Screensaver while locked" }

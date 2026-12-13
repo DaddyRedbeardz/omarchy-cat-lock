@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Cat Lock Settings
+Comment=Choose the cat lock's style, sounds, voices, screensaver and auto-detect
+Exec=omarchy-shell cat-lock settings
+Icon=catlock-logo
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=cat;lock;keyboard;

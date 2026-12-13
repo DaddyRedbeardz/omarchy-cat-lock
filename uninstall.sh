@@ -16,3 +16,7 @@ fi
 echo "Removed. Your saved cat choice (~/.local/state/cat-lock) and any ~/.config/omarchy-cat-lock config were kept; delete them by hand if you like."
 echo "Backups of shell.json made by the installer are named shell.json.bak-catlock-*"
 echo "If the cat is still on the bar, run: omarchy-restart-shell"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+for sz in 16 32 48 128 256; do rm -f "$DATA/icons/hicolor/${sz}x${sz}/apps/catlock-logo.png"; done
+rm -f "$DATA/icons/hicolor/scalable/apps/catlock-logo.svg" "$DATA/applications/cat-lock-settings.desktop"
+grep -q '^Icon=catlock-logo$' "$DATA/applications/org.quickshell.desktop" 2>/dev/null && rm -f "$DATA/applications/org.quickshell.desktop"

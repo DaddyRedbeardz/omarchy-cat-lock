@@ -24,16 +24,16 @@ mkdir -p "$DIR"
 case "${1:-}" in
   lock)
     once lock
-    s=$(get sound off); [[ $s != off && ! -f $DIR/.detected ]] && play "$AUDIO/sounds/$s.ogg"; rm -f "$DIR/.detected"
-    v=$(get voice off); p=$(get lockphrase hello-kitty)
+    s=$("$(dirname "$(readlink -f "$0")")/cat-lock-style" get sound); [[ $s != off && ! -f $DIR/.detected ]] && play "$AUDIO/sounds/$s.ogg"; rm -f "$DIR/.detected"
+    v=$(get voice off); p=$(get lockphrase off)
     [[ $v != off && $p != off ]] && play "$(clip "$v" "$p")" ;;
   unlock)
     once unlock
-    v=$(get voice off); p=$(get unlockphrase goodbye-kitty)
+    v=$(get voice off); p=$(get unlockphrase off)
     [[ $v != off && $p != off ]] && play "$(clip "$v" "$p")" ;;
   detect)
     once detect; : > "$DIR/.detected"     # the lock that follows skips its sound (no double)
-    s=$(get sound off); [[ $s != off ]] && play "$AUDIO/sounds/$s.ogg" ;;
+    s=$("$(dirname "$(readlink -f "$0")")/cat-lock-style" get sound); [[ $s != off ]] && play "$AUDIO/sounds/$s.ogg" ;;
   preview-sound) [[ ${2:-off} != off ]] && timeout 3 bash -c "$(declare -f play); play '$AUDIO/sounds/$2.ogg'" ;;
   preview-voice) v=${2:-off}; [[ $v != off ]] && play "$(clip "$v" "$(get lockphrase hello-kitty | sed 's/^off$/hello-kitty/')")" ;;
   preview-phrase) v=$(get voice off); [[ $v == off ]] && v=ada; [[ ${3:-off} != off ]] && play "$(clip "$v" "$3")" ;;

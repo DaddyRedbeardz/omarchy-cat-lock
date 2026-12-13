@@ -57,7 +57,7 @@ The baby came out too small at first, so it got bigger. Then I asked for one mor
 
 "Only when locked" didn't work the way I meant: the cat just disappeared, and I couldn't get it back without help. What I wanted was for it to hide with Omarchy's other icons and show up when I hover the bar. Now it does that, and while the keyboard is locked it stays out on the bar.
 
-Then I got greedy. I wanted it to notice the cats by itself, so now it can spot a paw on the keys and lock before they type a novel. I wanted it to say something, so it can hiss, go "pssst," or say "Oh great, it's the cat again." And I wanted something nice on the screen while it's locked, so there's a little kitten that slowly grows up into a big chonky cat and finally a legendary old cat with a gray beard if the lock stays on long enough. All of that made the menu way too long, so the menu is short again and everything else lives in a Cat Lock Settings window.
+Then I got greedy. I wanted it to notice the cats by itself, so now it can spot a paw on the keys and lock before they type a novel. I wanted it to say something, so it can go "pssst," or say "Oh great, it's the cat again." And I wanted something nice on the screen while it's locked, so there's a little kitten that slowly grows up into a big chonky cat and finally a legendary old cat with a gray beard if the lock stays on long enough. All of that made the menu way too long, so the menu is short again and everything else lives in a Cat Lock Settings window.
 
 ## Why it's on GitHub
 

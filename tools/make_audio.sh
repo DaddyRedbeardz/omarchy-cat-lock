@@ -22,9 +22,6 @@ def lp(s, k):
     for x in s: y += k * (x - y); o.append(y)
     return o
 def noise(n): return [random.uniform(-1, 1) for _ in range(n)]
-# hiss: breathy cat hiss, band-limited noise (no ultrasonics: low-passed well below 9 kHz)
-n = int(0.9 * SR); s = lp(hp(noise(n), 0.85), 0.55); e = env(n, 0.06, 0.35)
-save("hiss", [a * b for a, b in zip(s, e)])
 # pssst: soft "p" then "ssst"
 n = int(1.0 * SR); s = lp(hp(noise(n), 0.9), 0.5)
 e = [(0.5 if i < 0.03 * SR else 0) + (min(1, max(0, (i - 0.1 * SR) / (0.08 * SR))) * min(1, (n - i) / (0.25 * SR)) if i > 0.1 * SR else 0) for i in range(n)]

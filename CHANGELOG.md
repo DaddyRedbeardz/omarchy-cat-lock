@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.7.2
+- **Dropdowns for Sounds & voices.** The alert sound, voice, lock phrase and unlock phrase are now picked from theme-styled dropdown boxes instead of rows of chips. Picking an item still plays a short preview; Off plays nothing. The other sections keep their chips.
+- **All sounds off on a fresh install.** The alert sound, voice, lock phrase and unlock phrase now all default to Off (the phrases used to default to "Hello kitty" and "Goodbye kitty"). Saved choices are kept when updating.
+- **Hiss removed.** The Hiss alert sound is gone (file, option and docs). A saved Hiss becomes Off.
+- **"Shoo sound" is now "Alert sound"** in the settings window and the docs.
+- **Catlock logo.** A new logo (classic cat in front of a padlock, CC0) appears in the settings window header, as the app icon (hicolor icons plus a "Cat Lock Settings" launcher entry), and in the README header. The title bar of the settings window shows it too, in place of the generic Quickshell gear.
+
 ## 3.7.1
 - The settings window now says "Shows the Catlock screensaver while the keyboard is locked." with no name in it. Elsewhere in the repo (README, story, changelog), the author is referred to as DaddyRedbeardz.
 
@@ -19,7 +26,7 @@
 - **Short right-click menu:** style (expandable), quick toggles for Auto-detect, Sounds & voice and Lock wallpaper, **Cat Lock Settings…** and the "Lock: Super + Alt + C" hint.
 - **Cat Lock Settings window:** a normal floating window in the theme colors with Style + Outline, Sounds & voices (click to preview), Lock wallpaper (with previews), Auto-detect (with sensitivity) and Icon visibility. The installer adds a floating rule for it next to the shortcut in bindings.lua.
 - **Auto-detect paws** (off by default): `cat-lock-paws` watches the built-in keyboard while unlocked and runs the normal lock when it sees a paw. Rules modeled on pawsense (MIT); Low / Normal / High sensitivity; `--watch` dry run; unit tests in `tests/test_paws.py`.
-- **Shoo sounds** (off by default): hiss, pssst, harmonica, tsk tsk, chime, synthesized (CC0), moderate volume.
+- **Shoo sounds** (off by default; called "alert sounds" since 3.7.2): hiss (removed in 3.7.2), pssst, harmonica, tsk tsk, chime, synthesized (CC0), moderate volume.
 - **Voices** (off by default): lock and unlock phrases in four Piper voices (Ada and Cori public domain, Robin and Sam CC BY 4.0). "Oh great, it's the ___ again" says the cat / the bird / the reptile / the kid to match your icon.
 - **Lock wallpaper** (off by default): Aging cat (kitten → cat → chonky → legendary old cat with a gray beard → ancient), Cat nap, Night sky, Plain. Calm, theme colored; touchpad or click hides it, the keyboard stays locked.
 - New: `cat-lock-sound`, `cat-lock-style set|get`, `omarchy-shell cat-lock settings` and `wallpaperPreview`.

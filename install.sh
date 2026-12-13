@@ -37,8 +37,28 @@ install -m 755 "$HERE/bin/cat-lock-screensaver" "$BIN/cat-lock-screensaver"
 install -m 644 "$HERE/plugin/CatLock.qml" "$PLUGIN/CatLock.qml"
 install -m 644 "$HERE/plugin/manifest.json" "$PLUGIN/manifest.json"
 install -m 644 "$HERE"/plugin/icons/*.png "$PLUGIN/icons/"
+install -m 644 "$HERE"/plugin/icons/*.svg "$PLUGIN/icons/"   # 3.7.2: Catlock logo
 rm -rf "$PLUGIN/audio" && cp -R "$HERE/plugin/audio" "$PLUGIN/audio"
 rm -rf "$PLUGIN/screensavers" && cp -R "$HERE/plugin/screensavers" "$PLUGIN/screensavers"
+
+# 3.7.2: Catlock logo as the app icon (hicolor theme) and a launcher entry for the settings window.
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+for sz in 16 32 48 128 256; do
+  install -Dm 644 "$HERE/icons/logo/catlock-logo-$sz.png" "$DATA/icons/hicolor/${sz}x${sz}/apps/catlock-logo.png"
+done
+install -Dm 644 "$HERE/icons/logo/catlock-logo.svg" "$DATA/icons/hicolor/scalable/apps/catlock-logo.svg"
+install -Dm 644 "$HERE/desktop/cat-lock-settings.desktop" "$DATA/applications/cat-lock-settings.desktop"
+# The settings window is a Quickshell window (app id org.quickshell), and the Omarchy title bar
+# draws the gear from Quickshell's own desktop entry. A user entry with the same id gives it the logo.
+if [[ ! -e $DATA/applications/org.quickshell.desktop ]] || grep -q '^Icon=catlock-logo$' "$DATA/applications/org.quickshell.desktop"; then
+  install -Dm 644 "$HERE/desktop/org.quickshell.desktop" "$DATA/applications/org.quickshell.desktop"
+else
+  echo "Kept your own $DATA/applications/org.quickshell.desktop; the title bar icon was not changed."
+fi
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$DATA/icons/hicolor" 2>/dev/null
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$DATA/applications" 2>/dev/null
+# 3.7.2: a saved "hiss" alert sound (removed in 3.7.2) becomes off.
+"$BIN/cat-lock-style" get sound >/dev/null
 
 omarchy-plugin-validate "$PLUGIN"
 omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
