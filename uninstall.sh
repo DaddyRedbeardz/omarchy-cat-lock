@@ -5,6 +5,12 @@ set -uo pipefail
 omarchy-plugin-disable cat-lock >/dev/null 2>&1 || true
 rm -rf "$HOME/.config/omarchy/plugins/cat-lock"
 rm -f "$HOME/.local/bin/cat-lock" "$HOME/.local/bin/cat-lock-daemon" "$HOME/.local/bin/cat-lock-daemon.new" "$HOME/.local/bin/cat-lock-style"
+BINDINGS="$HOME/.config/hypr/bindings.lua"
+if [[ -f $BINDINGS ]] && grep -qF ">>> omarchy-cat-lock shortcut >>>" "$BINDINGS"; then
+  sed -i.bak-catlock-"$(date +%Y%m%d-%H%M%S)" '/>>> omarchy-cat-lock shortcut >>>/,/<<< omarchy-cat-lock shortcut <<</d' "$BINDINGS"
+  echo "Removed the Super + Alt + C shortcut from $BINDINGS (a backup was kept)."
+  hyprctl reload >/dev/null 2>&1 || true
+fi
 echo "Removed. Your saved cat choice (~/.local/state/cat-lock) and any ~/.config/omarchy-cat-lock config were kept; delete them by hand if you like."
 echo "Backups of shell.json made by the installer are named shell.json.bak-catlock-*"
 echo "If the cat is still on the bar, run: omarchy-restart-shell"

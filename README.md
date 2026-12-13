@@ -6,7 +6,7 @@ Click the cat again (or just type **c-a-t**) and the keyboard comes back. The to
 
 Made by [Preston "Redbeardz" Miller](https://github.com/DaddyRedbeardz) in Oklahoma City, for a house with too many cats and not enough keyboard. Read [how it got built](docs/STORY.md) if you like stories.
 
-![All 12 cats, locked and unlocked, with and without outlines](docs/images/all-cats.png)
+![All 15 styles (12 cats plus a parrot, a lizard and a baby), locked and unlocked, with and without outlines](docs/images/all-styles.png)
 
 ## What it does
 
@@ -15,7 +15,7 @@ Made by [Preston "Redbeardz" Miller](https://github.com/DaddyRedbeardz) in Oklah
 - **Dim cat = keyboard works. Solid cat = keyboard locked.** Easy to tell at a glance.
 - **Type c-a-t to unlock.** The three keys are swallowed, so they never land in whatever you were typing.
 - **One notice, not a hundred.** When you lock, a single notice stays on screen: *"Cat mode on: keyboard locked. Type c-a-t or click the cat icon to unlock the keyboard."* It goes away when you unlock.
-- **12 cats to pick from.** Right-click the cat and a menu drops down right under it. Every cat has a little picture next to its name, and a ✓ marks your current choice: Classic, Tabby, Siamese, Persian, Gray, Black, White, Orange, Calico, Tuxedo, Tortoiseshell, Russian Blue.
+- **15 styles to pick from: 12 cats and three "button pressin' friends".** Right-click the cat and a menu drops down right under it. Every cat has a little picture next to its name, and a ✓ marks your current choice: Classic, Tabby, Siamese, Persian, Gray, Black, White, Orange, Calico, Tuxedo, Tortoiseshell, Russian Blue. Under the heading **"More button pressin' friends"** you also get a **Parrot**, a **Lizard** and a **Baby** (the classic 👶 emoji). Every style has one version and works with the outline options and the dim / solid states exactly like the cats.
 - **Outline: Off, White or Black.** Same menu, bottom row. A black cat on a dark bar is hard to see; the White outline fixes that.
 - **Survives sleep.** Close the lid and open it again and the lock is still on (see [how it works](#how-it-works)).
 
@@ -67,7 +67,8 @@ Prefer not to use git? On this page click **Code → Download ZIP**, unzip it, o
 | `~/.local/bin/` | `cat-lock`, `cat-lock-daemon`, `cat-lock-style` |
 | `~/.config/omarchy/plugins/cat-lock/` | the top-bar button and the cat pictures |
 | `~/.config/omarchy/shell.json` | one line adding the button to the bar (backed up first as `shell.json.bak-catlock-<date>`). Only edited if the cat isn't on the bar yet, so re-running the installer is safe |
-| `~/.local/state/cat-lock/` | your saved cat, outline and the lock state |
+| `~/.local/state/cat-lock/` | your saved cat, outline, icon visibility and the lock state |
+| `~/.config/hypr/bindings.lua` | one marked block adding the **Super + Alt + C** lock shortcut (backed up first as `bindings.lua.bak-catlock-<date>`). Skipped if that key is already taken or the file does not exist |
 
 ## Using it
 
@@ -75,7 +76,8 @@ Prefer not to use git? On this page click **Code → Download ZIP**, unzip it, o
 |---|---|
 | **Left-click** the cat | Lock / unlock the built-in keyboard |
 | Type **c-a-t** while locked | Unlock |
-| **Right-click** the cat | Open the dropdown: pick a cat, pick an outline. Click anywhere else (or right-click the cat again) to close it |
+| **Right-click** the cat | Open the dropdown: pick a style, pick an outline, choose when the icon shows. Click anywhere else (or right-click the cat again) to close it |
+| Press **Super + Alt + C** | Lock the keyboard (it only locks, it never unlocks, so it is safe to hit twice). Unlock by clicking the cat or typing c-a-t |
 
 From a terminal (or a Hyprland keybinding):
 
@@ -93,9 +95,19 @@ omarchy-shell cat-lock menu     # open / close the cat dropdown
 ~~~bash
 cat-lock-style tuxedo            # classic tabby siamese persian gray black white orange
                                  # calico tuxedo tortoiseshell russian-blue
+                                 # parrot lizard baby   (the "More button pressin' friends")
 cat-lock-style outline white     # off | white | black | toggle
+cat-lock-style visibility always # always | locked | status
 cat-lock-style status
 ~~~
+
+**Show the icon only when it matters:** the right-click menu has an **Icon** section with two choices. **Always show** (the default) keeps the cat on the bar. **Only when locked** hides it while the keyboard is unlocked, the way Omarchy's own indicators (like do-not-disturb) only appear when they are on. The cat pops back the moment you lock, and stays visible while its menu is open. A hidden icon can't be clicked, so lock with the keyboard shortcut **Super + Alt + C** (the menu reminds you: "Lock: Super + Alt + C"); then click the cat or type c-a-t to unlock. From a terminal:
+
+~~~bash
+cat-lock-style visibility locked   # always | locked | status
+~~~
+
+The shortcut is one line in `~/.config/hypr/bindings.lua`, between `omarchy-cat-lock shortcut` markers. Change the key there if you like (the menu note will still say Super + Alt + C). Super + Alt + C was checked against Hyprland's live bindings and Omarchy's default keybinding list and is unused.
 
 **Which keyboard gets locked?** By default only the laptop's *built-in* keyboard: one that has letter keys, is not also a mouse or touchpad, and is wired internally (the classic i8042 laptop keyboard, or a USB device the kernel marks as a fixed port, which many laptop keyboards are, including Razer). Bluetooth and plug-in USB keyboards are left alone.
 
@@ -121,7 +133,7 @@ cd omarchy-cat-lock
 ./uninstall.sh
 ~~~
 
-It unlocks the keyboard first, removes the button from the bar, and deletes the scripts and plugin. It leaves your saved cat choice (`~/.local/state/cat-lock`) and the `shell.json.bak-catlock-*` backups so you can delete them by hand if you want.
+It unlocks the keyboard first, removes the button from the bar, removes the Super + Alt + C shortcut block from `bindings.lua` (with a backup), and deletes the scripts and plugin. It leaves your saved cat choice (`~/.local/state/cat-lock`) and the `shell.json.bak-catlock-*` backups so you can delete them by hand if you want.
 
 ## Troubleshooting
 
@@ -157,6 +169,7 @@ The daemon runs as a temporary systemd **user** service, so nothing needs root, 
 | `bin/cat-lock-daemon` | grabs the built-in keyboard, watches for c-a-t |
 | `bin/cat-lock-style` | choose the cat and outline from a terminal |
 | `plugin/` | the Omarchy top-bar plugin: `manifest.json`, `CatLock.qml`, `icons/` |
+| `icons/src/`, `tools/` | the source SVGs for the parrot, lizard and baby (see [`icons/src/README.md`](icons/src/README.md)), and the scripts that build their pictures (`python3 tools/make_extra_icons.py`; needs `rsvg-convert` and ImageMagick) |
 | `config/devices.conf.example` | example keyboard include/exclude rules |
 | `docs/` | the [story](docs/STORY.md) and pictures |
 | `install.sh` / `uninstall.sh` | one-step setup and removal |
@@ -168,6 +181,9 @@ State files, if you want to peek: `~/.local/state/cat-lock/state.json` (locked o
 
 - Code: **MIT License**, see [LICENSE](LICENSE). Use it, change it, share it.
 - **Cat silhouette:** "cat sitting" from [Pinhead Map Icons](https://github.com/waysidemapping/pinhead) by Quincy Morgan, **CC0 1.0 (public domain)**, fetched via the Iconify API. The source SVG is in [`icons/`](icons/pinhead-cat-sitting-source.svg). The color styles (Tabby, Siamese, Persian, Gray, Black, White, Orange, Calico, Tuxedo, Tortoiseshell, Russian Blue) are recolors of that silhouette made for this project.
+- **Parrot:** silhouette from the "parrot" icon in the same [Pinhead Map Icons](https://github.com/waysidemapping/pinhead) set by Quincy Morgan, **CC0 1.0 (public domain)**. Colors (green body, red head, blue wing, yellow beak) added for this project; see [`tools/make_extra_icons.py`](tools/make_extra_icons.py).
+- **Baby:** the 👶 emoji (U+1F476) from [Twemoji](https://github.com/jdecked/twemoji), graphics © Twitter, Inc and other contributors, licensed under [**CC-BY 4.0**](https://creativecommons.org/licenses/by/4.0/). Used as is, only scaled to the icon size and given the same outline rings as the other styles.
+- **Lizard:** original artwork drawn for this project and released under **CC0 1.0** (public domain), generated by [`tools/draw_lizard.py`](tools/draw_lizard.py).
 - Built with Preston's Linux assistant. See [the story](docs/STORY.md).
 
 Not affiliated with Omarchy. Cats not included.

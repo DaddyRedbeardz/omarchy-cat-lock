@@ -47,6 +47,12 @@ We first had Light and Dark versions of each cat, but the menu got long and the 
 
 We also tested that the lock **survives sleep**: close the lid, open it again, and the keyboard is still locked.
 
+## v3.5: the parrot finally made it
+
+Back at v3.4 I asked, "A parrot?" and got told it's a cat lock. Fair. But I kept thinking about it, so at 3.5 the parrot made it in, along with a lizard and a baby. (I tried a whole baby first, then just a baby's head. Neither looked like a baby, so in the end we used the real 👶 emoji, which everybody understands.) They live in the right-click menu under **"More button pressin' friends"**, right below the cats, and they work exactly like the cats: same outline options, same dim and solid states. Still a cat lock. Just with some friends.
+
+The baby came out too small at first, so it got bigger. Then I asked for one more thing: I don't always want the icon sitting on my bar. Now the right-click menu has an **Icon** section: **Always show**, or **Only when locked**, so it disappears until the keyboard is locked, like the other Omarchy indicators. A hidden icon can't be clicked though, so there's now a shortcut to lock: **Super + Alt + C**.
+
 ## Why it's on GitHub
 
 My wife wants to use it, and my family should be able to get it too. The easiest way to hand it to my family, and to anyone else with cats and a laptop, is a GitHub page with an installer and plain-English instructions. So here it is. If you use it, I'd love to hear how your cats take it.

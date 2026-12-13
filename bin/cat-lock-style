@@ -4,9 +4,12 @@
 #   cat-lock-style menu                          text picker (Omarchy menu)
 #   cat-lock-style <style>                       classic tabby siamese persian gray black white orange
 #                                                calico tuxedo tortoiseshell russian-blue
+#                                                and the "more friends": parrot lizard baby
 #                                                (old names like gray-light / tabby-dark map to the plain cat)
 #   cat-lock-style outline [off|white|black|toggle]
 #                                                (old "on" is read as white)
+#   cat-lock-style visibility [always|locked|status]
+#                                                show the bar icon always (default) or only while locked
 #   cat-lock-style status
 #   cat-lock-style migrate                       rewrite old saved values to the new plain names
 # Saved in ~/.local/state/cat-lock/style and ~/.local/state/cat-lock/outline.
@@ -15,8 +18,9 @@ set -u
 DIR="${XDG_STATE_HOME:-$HOME/.local/state}/cat-lock"
 STYLE="$DIR/style"
 OUTLINE="$DIR/outline"
+VISIBILITY="$DIR/visibility"
 mkdir -p "$DIR"
-BASES=(classic tabby siamese persian gray black white orange calico tuxedo tortoiseshell russian-blue)
+BASES=(classic tabby siamese persian gray black white orange calico tuxedo tortoiseshell russian-blue parrot lizard baby)
 
 write_file() { local tmp="$1.$$"; printf '%s\n' "$2" > "$tmp" && mv -f "$tmp" "$1"; }
 plain() { local s=${1,,}; s=${s%-light}; s=${s%-dark}; [[ " ${BASES[*]} " == *" $s "* ]] && echo "$s"; }
@@ -72,9 +76,15 @@ case "${1:-menu}" in
       status) outline ;;
       *) echo "usage: cat-lock-style outline [off|white|black|toggle]" >&2; exit 2 ;;
     esac ;;
+  visibility)
+    case "${2:-status}" in
+      always|locked) write_file "$VISIBILITY" "$2" ;;
+      status) case "$(cat "$VISIBILITY" 2>/dev/null)" in locked) echo locked ;; *) echo always ;; esac ;;
+      *) echo "usage: cat-lock-style visibility [always|locked|status]" >&2; exit 2 ;;
+    esac ;;
   status) echo "style=$(current) outline=$(outline)" ;;
   *)
     st=$(plain "$1")
     if [[ -n $st ]]; then write_file "$STYLE" "$st"
-    else echo "usage: cat-lock-style [menu|<style>|outline [off|white|black|toggle]|status|migrate]" >&2; exit 2; fi ;;
+    else echo "usage: cat-lock-style [menu|<style>|outline [off|white|black|toggle]|visibility [always|locked|status]|status|migrate]" >&2; exit 2; fi ;;
 esac

@@ -7,7 +7,7 @@ import qs.Commons as Commons
 import qs.Ui
 
 // Cat lock: a bar button that locks the laptop's built-in keyboard so cats can't type.
-// Left click: lock / unlock.   Right click: cat style dropdown (12 cats, outline Off / White / Black).
+// Left click: lock / unlock.   Right click: style dropdown (12 cats + 3 more friends, outline Off / White / Black).
 // The cat is dimmed while the keyboard is on and fully lit while locked.
 BarWidget {
   id: root
@@ -17,11 +17,12 @@ BarWidget {
   readonly property string stateDir: home + "/.local/state/cat-lock"
   readonly property string binDir: home + "/.local/bin"
   readonly property string sig: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
-  readonly property var bases: ["classic", "tabby", "siamese", "persian", "gray", "black", "white", "orange", "calico", "tuxedo", "tortoiseshell", "russian-blue"]
+  readonly property var bases: ["classic", "tabby", "siamese", "persian", "gray", "black", "white", "orange", "calico", "tuxedo", "tortoiseshell", "russian-blue", "parrot", "lizard", "baby"]
 
   WatchedFile { id: stateFile;   path: root.stateDir + "/state.json" }
   WatchedFile { id: styleFile;   path: root.stateDir + "/style" }
   WatchedFile { id: outlineFile; path: root.stateDir + "/outline" }
+  WatchedFile { id: visibilityFile; path: root.stateDir + "/visibility" }
 
   readonly property var state: {
     try { return JSON.parse(stateFile.text) } catch (e) { return ({}) }
@@ -41,10 +42,17 @@ BarWidget {
     return (o === "white" || o === "black") ? o : "off"
   }
   readonly property bool outlineOn: outlineMode !== "off"
+
+  // Icon visibility: "always" (default) or "locked" (only while the keyboard is locked, the way
+  // Omarchy's own indicators only show while they are on). While its menu is open the icon stays put.
+  readonly property string visibilityMode: String(visibilityFile.text || "").trim().toLowerCase() === "locked" ? "locked" : "always"
+  readonly property bool shown: visibilityMode !== "locked" || locked || menuOpen
+  readonly property string lockShortcut: "Super + Alt + C"
   readonly property string outlineSource: iconDir + style + "-outline-" + (outlineMode === "black" ? "dark" : "light") + ".png"
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  visible: shown
+  implicitWidth: shown ? button.implicitWidth : 0
+  implicitHeight: shown ? button.implicitHeight : 0
 
   function toggle() { toggleProc.running = true }
   function pickStyle() { root.menuOpen = !root.menuOpen }   // right click: dropdown under the cat
@@ -59,10 +67,19 @@ BarWidget {
     {id: "white", label: "White"}, {id: "orange", label: "Orange"}, {id: "calico", label: "Calico"},
     {id: "tuxedo", label: "Tuxedo"}, {id: "tortoiseshell", label: "Tortoiseshell"}, {id: "russian-blue", label: "Russian Blue"}
   ]
+  // Not cats, but friends of the cats. One version each, same Off / White / Black outline.
+  readonly property var friendRows: [
+    {id: "parrot", label: "Parrot"}, {id: "lizard", label: "Lizard"}, {id: "baby", label: "Baby"}
+  ]
 
   function choose(id) {
     styleProc.command = [binDir + "/cat-lock-style", id]
     styleProc.running = true
+  }
+  function setVisibility(mode) {
+    visibilityProc.command = [binDir + "/cat-lock-style", "visibility", mode]
+    visibilityProc.running = true
+    root.menuOpen = false
   }
   function setOutline(mode) {
     outlineProc.command = [binDir + "/cat-lock-style", "outline", mode]
@@ -86,6 +103,11 @@ BarWidget {
     onExited: { styleFile.reread(); outlineFile.reread() }
   }
   Process {
+    id: visibilityProc
+    command: [root.binDir + "/cat-lock-style", "visibility", "status"]
+    onExited: visibilityFile.reread()
+  }
+  Process {
     id: outlineProc
     command: [root.binDir + "/cat-lock-style", "outline", "status"]
     onExited: outlineFile.reread()
@@ -95,7 +117,7 @@ BarWidget {
     interval: 10000
     running: true
     repeat: true
-    onTriggered: { stateFile.reread(); styleFile.reread(); outlineFile.reread() }
+    onTriggered: { stateFile.reread(); styleFile.reread(); outlineFile.reread(); visibilityFile.reread() }
   }
 
   BarIconButton {
@@ -197,6 +219,7 @@ BarWidget {
     property string styleId: "classic"
     property string outlineMode: "off"
     property bool checked: false
+    property bool showThumb: true      // false: a plain text row (keeps the same left column)
     signal triggered()
     readonly property bool hovered: rowMouse.containsMouse
 
@@ -215,6 +238,7 @@ BarWidget {
       height: width
       CatThumb {
         anchors.fill: parent
+        visible: row.showThumb
         styleId: row.styleId
         outlineMode: row.outlineMode
       }
@@ -281,6 +305,39 @@ BarWidget {
 
       Repeater {
         model: root.styleRows
+        delegate: StyleRow {
+          required property var modelData
+          label: modelData.label
+          styleId: modelData.id
+          outlineMode: root.outlineMode
+          checked: root.style === modelData.id
+          onTriggered: root.choose(modelData.id)
+        }
+      }
+
+      Rectangle {
+        width: parent.width
+        height: 1
+        color: Commons.Color.popups.text
+        opacity: 0.18
+      }
+
+      Text {
+        width: parent.width
+        leftPadding: Style.spacing.controlPaddingX
+        topPadding: Style.space(6)
+        bottomPadding: Style.space(4)
+        textFormat: Text.PlainText
+        text: "More button pressin' friends"
+        color: Commons.Color.popups.text
+        opacity: 0.7
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        font.bold: true
+      }
+
+      Repeater {
+        model: root.friendRows
         delegate: StyleRow {
           required property var modelData
           label: modelData.label
@@ -368,6 +425,51 @@ BarWidget {
             }
           }
         }
+      }
+
+      Rectangle {
+        width: parent.width
+        height: 1
+        color: Commons.Color.popups.text
+        opacity: 0.18
+      }
+
+      Text {
+        width: parent.width
+        leftPadding: Style.spacing.controlPaddingX
+        topPadding: Style.space(6)
+        bottomPadding: Style.space(4)
+        textFormat: Text.PlainText
+        text: "Icon"
+        color: Commons.Color.popups.text
+        opacity: 0.7
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        font.bold: true
+      }
+
+      Repeater {
+        model: [{id: "always", label: "Always show"}, {id: "locked", label: "Only when locked"}]
+        delegate: StyleRow {
+          required property var modelData
+          label: modelData.label
+          showThumb: false
+          checked: root.visibilityMode === modelData.id
+          onTriggered: root.setVisibility(modelData.id)
+        }
+      }
+
+      Text {
+        width: parent.width
+        leftPadding: Style.spacing.controlPaddingX
+        topPadding: Style.space(4)
+        bottomPadding: Style.space(4)
+        textFormat: Text.PlainText
+        text: "Lock: " + root.lockShortcut
+        color: Commons.Color.popups.text
+        opacity: 0.7
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
       }
     }
   }

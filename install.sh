@@ -48,8 +48,36 @@ else
   echo "The cat button is already on your top bar."
 fi
 
+# Keyboard shortcut: Super + Alt + C locks the keyboard. Wired the way Omarchy documents personal
+# bindings: a line in ~/.config/hypr/bindings.lua (backed up first, added once, easy to remove).
+BINDINGS="$HOME/.config/hypr/bindings.lua"
+MARK_START="-- >>> omarchy-cat-lock shortcut >>>"
+MARK_END="-- <<< omarchy-cat-lock shortcut <<<"
+if [[ ! -f $BINDINGS ]]; then
+  echo "No $BINDINGS found, so no Super + Alt + C lock shortcut was added (the cat button still works)."
+elif grep -qF -- "$MARK_START" "$BINDINGS"; then
+  echo "The Super + Alt + C lock shortcut is already set up."
+else
+  used=$(omarchy menu keybindings --print 2>/dev/null | grep '^SUPER ALT + C ' || true)
+  if [[ -n $used ]]; then
+    echo "Skipped the Super + Alt + C lock shortcut: that key is already used ($used)."
+  else
+    cp -a "$BINDINGS" "$BINDINGS.bak-catlock-$STAMP" && echo "backed up $BINDINGS"
+    {
+      echo
+      echo "$MARK_START"
+      echo "-- Lock the laptop keyboard (cat lock). Unlock by clicking the cat or typing c-a-t."
+      echo 'o.bind("SUPER + ALT + C", "Cat lock: lock keyboard", os.getenv("HOME") .. "/.local/bin/cat-lock on")'
+      echo "$MARK_END"
+    } >> "$BINDINGS"
+    echo "Added the lock shortcut: Super + Alt + C"
+    hyprctl reload >/dev/null 2>&1 || true
+  fi
+fi
+
 echo
 echo "Installed. If the cat button does not show, run: omarchy-restart-shell"
+echo "Tip: right-click the cat to pick a style, and to show the icon only while the keyboard is locked (lock with Super + Alt + C)."
 echo
 echo "Checking that the cat lock is allowed to read your built-in keyboard:"
 

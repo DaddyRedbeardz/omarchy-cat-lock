@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.5.0
+- Three new styles after the cats, under a new menu heading, "More button pressin' friends": **Parrot** (green with a red head and blue wing), **Lizard** (green, side profile) and **Baby** (the 👶 emoji). One version each, with the same Off / White / Black outline and dim / solid states as the cats. 15 styles in all.
+- `cat-lock-style` accepts `parrot`, `lizard` and `baby`.
+- The pictures are built by `tools/make_extra_icons.py` from `icons/src/*.svg`. Parrot is based on the CC0 Pinhead "parrot" icon, the lizard is original CC0 artwork, and the baby is the Twemoji 👶 (CC-BY 4.0, credited in the README).
+- Right-click menu: new **Icon** section with **Always show** (default, the old behaviour) or **Only when locked**, which hides the bar icon while the keyboard is unlocked, like Omarchy's own indicators. `cat-lock-style visibility [always|locked|status]`.
+- New lock shortcut **Super + Alt + C** (locks only, never unlocks) for when the icon is hidden. The installer adds it to ~/.config/hypr/bindings.lua once, in a marked block, after backing the file up, and skips it if the key is taken. The uninstaller removes it. The menu shows "Lock: Super + Alt + C".
+- Baby is drawn larger (as tall as the cats) so it reads at bar size.
+- New preview image of all 15 styles (`docs/images/all-styles.png`), rendered from the icon files.
+
 ## 3.4.1 (installer)
 - The installer now handles the one-time keyboard-access step itself. If your user can't read the laptop keyboard, it finds the group that owns the keyboard devices and asks "Give your user keyboard access now? [Y/n]". On yes it runs `sudo usermod -aG <group>` (you type your password once).
 - If `setfacl` is available, it also gives your user read access to the current keyboard devices right away, so you usually don't have to log out. That extra access lasts until the next reboot; after that the group membership applies.
