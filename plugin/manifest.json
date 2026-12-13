@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "cat-lock",
+  "name": "Cat lock",
+  "version": "3.4.0",
+  "author": "omarchy-cat-lock contributors",
+  "license": "MIT",
+  "description": "Top-bar cat button that locks the laptop's built-in keyboard so cats can't type. Left click locks/unlocks, right click picks a cat style.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "CatLock.qml" },
+  "barWidget": {
+    "displayName": "Cat lock",
+    "description": "Click to lock or unlock the laptop keyboard (or type c-a-t to unlock)",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "centerBegin"
+  }
+}

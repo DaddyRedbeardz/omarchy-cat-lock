@@ -1,0 +1,172 @@
+# 🐱 Omarchy Cat Lock
+
+**A cat button for the Omarchy top bar. Click it and the laptop keyboard goes to sleep, so cats can walk all over it and nothing gets typed.**
+
+Click the cat again (or just type **c-a-t**) and the keyboard comes back. The touchpad, mice and plug-in keyboards keep working the whole time.
+
+Made by [Preston "Redbeardz" Miller](https://github.com/DaddyRedbeardz) in Oklahoma City, for a house with too many cats and not enough keyboard. Read [how it got built](docs/STORY.md) if you like stories.
+
+![All 12 cats, locked and unlocked, with and without outlines](docs/images/all-cats.png)
+
+## What it does
+
+- **A cat on your top bar**, right next to the do-not-disturb (bell) button.
+- **Click the cat → keyboard locked.** Only the laptop's *built-in* keyboard is locked. The touchpad stays on, so you can always click the cat again.
+- **Dim cat = keyboard works. Solid cat = keyboard locked.** Easy to tell at a glance.
+- **Type c-a-t to unlock.** The three keys are swallowed, so they never land in whatever you were typing.
+- **One notice, not a hundred.** When you lock, a single notice stays on screen: *"Cat mode on: keyboard locked. Type c-a-t or click the cat icon to unlock the keyboard."* It goes away when you unlock.
+- **12 cats to pick from.** Right-click the cat and a menu drops down right under it. Every cat has a little picture next to its name, and a ✓ marks your current choice: Classic, Tabby, Siamese, Persian, Gray, Black, White, Orange, Calico, Tuxedo, Tortoiseshell, Russian Blue.
+- **Outline: Off, White or Black.** Same menu, bottom row. A black cat on a dark bar is hard to see; the White outline fixes that.
+- **Survives sleep.** Close the lid and open it again and the lock is still on (see [how it works](#how-it-works)).
+
+The lock is *not* saved across a reboot or logging out. After a fresh start the keyboard always works.
+
+![Black and white cats with each outline](docs/images/black-white.png)
+
+## Quick install
+
+On an Omarchy laptop, open a terminal (**Super + Enter**) and paste:
+
+~~~bash
+git clone https://github.com/DaddyRedbeardz/omarchy-cat-lock && cd omarchy-cat-lock && ./install.sh
+~~~
+
+That's the whole thing. Details, and what to do if it asks for one extra step, are below.
+
+## Step-by-step install (for everyone, no Linux knowledge needed)
+
+You need: a laptop running **Omarchy** (tested on Omarchy 4.6 with Hyprland 0.57) and an internet connection.
+
+1. **Open a terminal.** Hold the **Super** key (the Windows key) and press **Enter**. A black window with a blinking cursor opens.
+2. **Copy the line from [Quick install](#quick-install) above, paste it into the terminal** (Ctrl + Shift + V, or Super + Ctrl + V), and press **Enter**.
+3. **Wait for it to finish.** It prints a few lines. It makes a safety copy of your top-bar settings first (a file ending in `.bak-catlock-…` in `~/.config/omarchy/`), then adds the cat.
+4. **Read the last lines it prints.**
+   - If it says **"All good."**, you're done. Skip to step 6.
+   - If it says **"One-time step needed"**, go to step 5.
+5. **One-time permission step (only some laptops).** To lock a keyboard, a program has to be allowed to *read* it. The installer prints the exact command, it looks like this (the group name may differ on your laptop, use the one it prints):
+   ~~~bash
+   sudo usermod -aG input $USER
+   ~~~
+   It asks for your password (nothing shows while you type, that's normal). Then **log out and log back in** (or restart the laptop) once. Afterwards you can double check with `cat-lock-daemon --check`, it should say "readable".
+6. **Find the cat** on the top bar, next to the bell. If it isn't there, run `omarchy-restart-shell` and look again.
+7. **Try it:** click the cat. The cat turns solid, a notice appears, and the keyboard stops. Click the cat again (or type **c-a-t**) to get it back.
+
+Prefer not to use git? On this page click **Code → Download ZIP**, unzip it, open a terminal inside the folder and run `./install.sh`.
+
+### Requirements
+
+- Omarchy with the Quickshell top bar (the one with the bell and clock).
+- `jq`, `python3`, `systemd` (user services), `notify-send` (all come with Omarchy). The installer checks and tells you if something is missing.
+- Permission to read the keyboard device files in `/dev/input/` (see step 5). No sudo is needed to *use* the cat lock, only that one-time group step on some laptops.
+
+### What the installer changes
+
+| Where | What |
+|---|---|
+| `~/.local/bin/` | `cat-lock`, `cat-lock-daemon`, `cat-lock-style` |
+| `~/.config/omarchy/plugins/cat-lock/` | the top-bar button and the cat pictures |
+| `~/.config/omarchy/shell.json` | one line adding the button to the bar (backed up first as `shell.json.bak-catlock-<date>`). Only edited if the cat isn't on the bar yet, so re-running the installer is safe |
+| `~/.local/state/cat-lock/` | your saved cat, outline and the lock state |
+
+## Using it
+
+| Do this | What happens |
+|---|---|
+| **Left-click** the cat | Lock / unlock the built-in keyboard |
+| Type **c-a-t** while locked | Unlock |
+| **Right-click** the cat | Open the dropdown: pick a cat, pick an outline. Click anywhere else (or right-click the cat again) to close it |
+
+From a terminal (or a Hyprland keybinding):
+
+~~~bash
+cat-lock toggle     # lock or unlock (also: cat-lock on / cat-lock off)
+cat-lock status     # prints "locked" or "unlocked"
+omarchy-shell cat-lock toggle   # same as clicking the cat
+omarchy-shell cat-lock menu     # open / close the cat dropdown
+~~~
+
+## Customizing
+
+**Pick your cat and outline:** right-click the cat. Or from a terminal:
+
+~~~bash
+cat-lock-style tuxedo            # classic tabby siamese persian gray black white orange
+                                 # calico tuxedo tortoiseshell russian-blue
+cat-lock-style outline white     # off | white | black | toggle
+cat-lock-style status
+~~~
+
+**Which keyboard gets locked?** By default only the laptop's *built-in* keyboard: one that has letter keys, is not also a mouse or touchpad, and is wired internally (the classic i8042 laptop keyboard, or a USB device the kernel marks as a fixed port, which many laptop keyboards are, including Razer). Bluetooth and plug-in USB keyboards are left alone.
+
+See what it found, and why:
+
+~~~bash
+cat-lock-daemon --list
+~~~
+
+Override with a small file at `~/.config/omarchy-cat-lock/devices.conf` (a starting point is in [`config/devices.conf.example`](config/devices.conf.example)):
+
+~~~
+include ^My Laptop Keyboard$
+exclude bluetooth
+~~~
+
+Each line is a case-insensitive pattern matched against the device name.
+
+## Uninstall
+
+~~~bash
+cd omarchy-cat-lock
+./uninstall.sh
+~~~
+
+It unlocks the keyboard first, removes the button from the bar, and deletes the scripts and plugin. It leaves your saved cat choice (`~/.local/state/cat-lock`) and the `shell.json.bak-catlock-*` backups so you can delete them by hand if you want.
+
+## Troubleshooting
+
+**I don't see the cat on the top bar.** Run `omarchy-restart-shell`. Still nothing? Run `omarchy plugin list` and check that `cat-lock` is there, then re-run `./install.sh`.
+
+**"Cat lock can't start" notice, or the installer says "One-time step needed".** Your user can't read the keyboard device. Run `cat-lock-daemon --check`. If it says "Permission denied", add yourself to the group that owns the device files and log out and in again: `ls -l /dev/input/event*` shows the group, then `sudo usermod -aG <group> $USER` (often `input`; some Razer laptops use `openrazer`).
+
+**"no built-in keyboard found".** Run `cat-lock-daemon --list` to see what it sees. Add an `include` line in `devices.conf` for your keyboard (see [Customizing](#customizing)).
+
+**It locked the wrong keyboard, or my plug-in keyboard.** Use an `exclude` line in `devices.conf`.
+
+**I'm locked and the cat is hidden or won't click.** Type **c-a-t** on the laptop keyboard, or use the touchpad to click the cat. From another terminal, run `cat-lock off`. A reboot or fresh login always unlocks.
+
+**The lock screen won't take my password.** Cat mode stays on at the lock screen. Type **c-a-t** first (those three keys never reach the password box), then your password.
+
+**Old "Cat mode on" notices pile up** (older versions did this). Run `omarchy-shell notifications dismiss "Cat mode on"`.
+
+## How it works
+
+`cat-lock-daemon` opens the built-in keyboard's input devices and takes **exclusive control** of them (the Linux `EVIOCGRAB` call), so key presses never reach the desktop. It still reads the keys itself, so it can notice **c-a-t** typed in order (Shift/Ctrl don't reset it; held-key repeats don't count). When it sees c-a-t it waits for every key to be released, lets go of the keyboard and exits. Because the keyboard is *grabbed* rather than *disabled* in the compositor, pressing keys can't switch it back on.
+
+The daemon runs as a temporary systemd **user** service, so nothing needs root, and the lock never outlives your login session. It is plain Python 3 with no extra packages.
+
+**Sleep, wake and the lock screen.** Suspend doesn't stop user services, so the grab persists while the laptop sleeps. After resume the kernel may drop and re-create the keyboard's `/dev/input/event*` files; the daemon listens to kernel input events and grabs a re-added keyboard again within a fraction of a second (with a 2-second rescan as backup). If it ever crashes, systemd restarts it after one second and the lock stays on. Typing c-a-t, clicking the cat, `cat-lock off` and stopping the service are clean ways out and are never restarted.
+
+**The notice.** Omarchy's notification server keeps a card on screen even after the program that posted it asks it to close, so `cat-lock` removes the card through the shell's own `omarchy-shell notifications dismiss "Cat mode on"`. Before posting, it checks whether the notice is already showing and, if so, posts nothing.
+
+## What's in the box
+
+| Path | Purpose |
+|---|---|
+| `bin/cat-lock` | `toggle`, `on`, `off`, `status`; starts the daemon and handles the notice |
+| `bin/cat-lock-daemon` | grabs the built-in keyboard, watches for c-a-t |
+| `bin/cat-lock-style` | choose the cat and outline from a terminal |
+| `plugin/` | the Omarchy top-bar plugin: `manifest.json`, `CatLock.qml`, `icons/` |
+| `config/devices.conf.example` | example keyboard include/exclude rules |
+| `docs/` | the [story](docs/STORY.md) and pictures |
+| `install.sh` / `uninstall.sh` | one-step setup and removal |
+| `CHANGELOG.md` | what changed in each version |
+
+State files, if you want to peek: `~/.local/state/cat-lock/state.json` (locked or not), `style` (e.g. `gray` or `russian-blue`), `outline` (`off`, `white` or `black`).
+
+## Credits and license
+
+- Code: **MIT License**, see [LICENSE](LICENSE). Use it, change it, share it.
+- **Cat silhouette:** "cat sitting" from [Pinhead Map Icons](https://github.com/waysidemapping/pinhead) by Quincy Morgan, **CC0 1.0 (public domain)**, fetched via the Iconify API. The source SVG is in [`icons/`](icons/pinhead-cat-sitting-source.svg). The color styles (Tabby, Siamese, Persian, Gray, Black, White, Orange, Calico, Tuxedo, Tortoiseshell, Russian Blue) are recolors of that silhouette made for this project.
+- Built with Preston's Linux assistant. See [the story](docs/STORY.md).
+
+Not affiliated with Omarchy. Cats not included.

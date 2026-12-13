@@ -1,0 +1,80 @@
+#!/bin/bash
+# cat-lock-style: choose the look of the cat in the top bar.
+# Usage:
+#   cat-lock-style menu                          text picker (Omarchy menu)
+#   cat-lock-style <style>                       classic tabby siamese persian gray black white orange
+#                                                calico tuxedo tortoiseshell russian-blue
+#                                                (old names like gray-light / tabby-dark map to the plain cat)
+#   cat-lock-style outline [off|white|black|toggle]
+#                                                (old "on" is read as white)
+#   cat-lock-style status
+#   cat-lock-style migrate                       rewrite old saved values to the new plain names
+# Saved in ~/.local/state/cat-lock/style and ~/.local/state/cat-lock/outline.
+# The bar button watches both files and updates instantly.
+set -u
+DIR="${XDG_STATE_HOME:-$HOME/.local/state}/cat-lock"
+STYLE="$DIR/style"
+OUTLINE="$DIR/outline"
+mkdir -p "$DIR"
+BASES=(classic tabby siamese persian gray black white orange calico tuxedo tortoiseshell russian-blue)
+
+write_file() { local tmp="$1.$$"; printf '%s\n' "$2" > "$tmp" && mv -f "$tmp" "$1"; }
+plain() { local s=${1,,}; s=${s%-light}; s=${s%-dark}; [[ " ${BASES[*]} " == *" $s "* ]] && echo "$s"; }
+current() { local s; s=$(plain "$(cat "$STYLE" 2>/dev/null)"); echo "${s:-classic}"; }
+outline() {
+  local o; o=$(cat "$OUTLINE" 2>/dev/null); o=${o,,}
+  case "$o" in white|black) echo "$o" ;; on) echo white ;; *) echo off ;; esac
+}
+label_for() {
+  case "$1" in russian-blue) echo "Russian Blue" ;; *) echo "${1^}" ;; esac
+}
+style_for_label() {
+  local l=${1%%  ✓*}; l=${l,,}; l=${l// /-}; plain "$l"
+}
+
+migrate() {
+  local s o
+  s=$(cat "$STYLE" 2>/dev/null)
+  [[ -n $s && $s != "$(current)" ]] && write_file "$STYLE" "$(current)"
+  o=$(cat "$OUTLINE" 2>/dev/null)
+  [[ $o == on ]] && write_file "$OUTLINE" white
+  return 0
+}
+
+menu() {
+  local opts=() b l cur ol choice
+  cur=$(current); ol=$(outline)
+  for b in "${BASES[@]}"; do
+    l=$(label_for "$b"); [[ $b == "$cur" ]] && l="$l  ✓"
+    opts+=("$l")
+  done
+  for b in off white black; do
+    l="Outline: ${b^}"; [[ $b == "$ol" ]] && l="$l  ✓"
+    opts+=("$l")
+  done
+  choice=$(omarchy-menu-select "Cat style" "${opts[@]}" 2>/dev/null) || exit 0
+  [[ -n $choice ]] || exit 0
+  if [[ $choice == Outline:* ]]; then
+    local o=${choice#Outline: }; o=${o%%  ✓*}; o=${o,,}
+    write_file "$OUTLINE" "$o"; return
+  fi
+  local st; st=$(style_for_label "$choice") && write_file "$STYLE" "$st"
+}
+
+case "${1:-menu}" in
+  menu) menu ;;
+  migrate) migrate ;;
+  outline)
+    case "${2:-toggle}" in
+      off|white|black) write_file "$OUTLINE" "$2" ;;
+      on) write_file "$OUTLINE" white ;;
+      toggle) case "$(outline)" in off) write_file "$OUTLINE" white ;; *) write_file "$OUTLINE" off ;; esac ;;
+      status) outline ;;
+      *) echo "usage: cat-lock-style outline [off|white|black|toggle]" >&2; exit 2 ;;
+    esac ;;
+  status) echo "style=$(current) outline=$(outline)" ;;
+  *)
+    st=$(plain "$1")
+    if [[ -n $st ]]; then write_file "$STYLE" "$st"
+    else echo "usage: cat-lock-style [menu|<style>|outline [off|white|black|toggle]|status|migrate]" >&2; exit 2; fi ;;
+esac

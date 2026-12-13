@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""cat-lock-daemon: while running, exclusively grab the laptop's built-in keyboard
+evdev devices (EVIOCGRAB) so no key reaches Hyprland, and exit when the keys
+C, A, T are pressed in that order. Pure standard library; touchpad/mouse and
+external (Bluetooth / plug-in) keyboards are never opened.
+
+  cat-lock-daemon          run (grab + watch for c-a-t)
+  cat-lock-daemon --check  list the built-in keyboard devices and whether they are readable
+  cat-lock-daemon --list   show every input device and why it is or isn't treated as built-in
+Exit codes: 0 stopped by signal, 3 unlocked by typing c-a-t, 1 no device, 77 no permission.
+
+Robustness: it survives suspend/resume and keyboard re-enumeration. It listens to kernel
+uevents (netlink) so a re-added keyboard is grabbed again within milliseconds, rescans every
+2 s as a fallback, re-asserts the grab after a long clock gap (resume), and never exits just
+because a device vanished. Any unexpected error is logged and the loop carries on; if the
+process dies anyway, the systemd unit restarts it.
+"""
+import errno, fcntl, os, re, select, signal, socket, struct, sys, time, traceback
+
+EVIOCGRAB = 0x40044590
+EVIOCGKEY = 0x80000000 | (96 << 16) | (0x45 << 8) | 0x18   # key state bitmap, 96 bytes
+EV_KEY = 1
+KEY_C, KEY_A, KEY_T = 46, 30, 20
+SEQ = [KEY_C, KEY_A, KEY_T]
+EVT = struct.Struct('llHHi')
+NEUTRAL = {42, 54, 58, 29, 97, 56, 100, 125, 126}   # shift, caps, ctrl, alt, meta: don't reset the sequence
+KEY_C_, KEY_A_, KEY_T_ = 46, 30, 20
+BUS_I8042 = 0x11          # laptop PS/2-style built-in keyboard
+SKIP_NAME = re.compile(r'power button|video bus|lid switch|sleep button|pc speaker|hdmi|consumer control', re.I)
+CONFIG = os.path.expanduser(os.environ.get('XDG_CONFIG_HOME', '~/.config') + '/omarchy-cat-lock/devices.conf')
+
+def _user_rules():
+    """Optional devices.conf: lines `include <name regex>` / `exclude <name regex>`."""
+    inc, exc = [], []
+    try:
+        for line in open(CONFIG):
+            line = line.split('#', 1)[0].strip()
+            if not line: continue
+            kind, _, pat = line.partition(' ')
+            if pat.strip():
+                (inc if kind == 'include' else exc if kind == 'exclude' else []).append(re.compile(pat.strip(), re.I))
+    except OSError:
+        pass
+    return inc, exc
+
+def _has_letters(key_line):
+    bits = 0
+    for w in key_line.split():
+        bits = (bits << 64) | int(w, 16)
+    return all((bits >> k) & 1 for k in (KEY_C_, KEY_A_, KEY_T_))
+
+def _usb_removable(event):
+    """'fixed' for a built-in USB keyboard, 'removable' for a plug-in one, None if unknown."""
+    p = os.path.realpath(f'/sys/class/input/{event}/device')
+    for _ in range(8):
+        f = os.path.join(p, 'removable')
+        if os.path.isfile(f):
+            try: return open(f).read().strip()
+            except OSError: return None
+        parent = os.path.dirname(p)
+        if parent == p: break
+        p = parent
+    return None
+
+def builtin_keyboards(verbose=False):
+    """Event paths of the laptop's built-in keyboard(s).
+
+    A device qualifies when it is a keyboard that has the letter keys, is not also a
+    mouse/touchpad, and is built in: on the i8042 bus, or a USB device whose port is
+    'fixed'. Bluetooth and plug-in keyboards are left alone. Override with devices.conf.
+    """
+    inc, exc = _user_rules()
+    out = []
+    try:
+        blocks = open('/proc/bus/input/devices').read().split('\n\n')
+    except OSError:
+        return out
+    for b in blocks:
+        name = re.search(r'^N: Name="(.*)"', b, re.M)
+        ev = re.search(r'^H: Handlers=(.*)$', b, re.M)
+        evt = re.search(r'\b(event\d+)\b', ev.group(1)) if ev else None
+        key = re.search(r'^B: KEY=(.*)$', b, re.M)
+        bus = re.search(r'^I: Bus=([0-9a-fA-F]+)', b, re.M)
+        if not (name and evt and key):
+            continue
+        nm, e = name.group(1), evt.group(1)
+        handlers = ev.group(1).split()
+        why = None
+        if any(r.search(nm) for r in exc): why = 'excluded by devices.conf'
+        elif any(r.search(nm) for r in inc): why = 'include'
+        elif 'mouse' in handlers or 'touchpad' in nm.lower(): why = 'pointer device'
+        elif SKIP_NAME.search(nm): why = 'not a typing keyboard'
+        elif not _has_letters(key.group(1)): why = 'no letter keys'
+        else:
+            b = int(bus.group(1), 16) if bus else -1
+            if b == BUS_I8042: why = 'include'
+            elif b == 0x03:
+                why = 'include' if _usb_removable(e) == 'fixed' else 'external/unknown USB'
+            else: why = 'external bus'
+        if verbose: print(f'/dev/input/{e}\t{nm}\t{why}')
+        if why == 'include':
+            out.append('/dev/input/' + e)
+    return out
+
+def keys_down(fd):
+    try:
+        buf = bytearray(96)
+        fcntl.ioctl(fd, EVIOCGKEY, buf)
+        return any(buf)
+    except OSError:
+        return False
+
+def main():
+    if '--list' in sys.argv:
+        builtin_keyboards(verbose=True); sys.exit(0)
+    check = '--check' in sys.argv
+    paths = builtin_keyboards()
+    if check:
+        rc = 0
+        for p in paths:
+            try:
+                os.close(os.open(p, os.O_RDONLY | os.O_NONBLOCK)); print(p, 'readable')
+            except OSError as e:
+                print(p, e); rc = 77
+        if not paths: print('no built-in keyboard found'); rc = 1
+        sys.exit(rc)
+    if not paths:
+        print('no built-in keyboard found', file=sys.stderr); sys.exit(1)
+
+    def log(*a): print('cat-lock-daemon:', *a, file=sys.stderr, flush=True)
+
+    fds = {}          # fd -> path
+    pressed = set()
+    st = {'pos': 0, 'unlocking': None}
+
+    def stop(sig=None, *_):
+        log('stopping (signal %s)' % sig)
+        for fd in list(fds):
+            try: os.close(fd)      # closing the fd releases the grab
+            except OSError: pass
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+
+    def drop(fd):
+        path = fds.pop(fd, None)
+        try: os.close(fd)
+        except OSError: pass
+        if path: log('lost', path)
+
+    def grab(path, quick=False):
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            # Let go of any key still held (e.g. the Enter used to start this) so the
+            # compositor never sees a key stuck down. After a re-add, don't wait long.
+            t0 = time.time()
+            while keys_down(fd) and time.time() - t0 < (0.3 if quick else 3):
+                time.sleep(0.02)
+            fcntl.ioctl(fd, EVIOCGRAB, 1)
+        except BaseException:
+            os.close(fd); raise
+        fds[fd] = path
+        log('grabbed', path)
+
+    def sync(quick=True):
+        """Grab every built-in keyboard we don't hold yet; forget ones that vanished."""
+        want = builtin_keyboards()
+        have = set(fds.values())
+        for fd, path in list(fds.items()):
+            if path not in want:
+                drop(fd)
+        ok = True
+        for p in want:
+            if p in have and p in fds.values(): continue
+            try: grab(p, quick)
+            except OSError as e:
+                ok = False; log('cannot grab', p, e)
+        return ok
+
+    # --- kernel uevents (no root needed): react the moment a keyboard is re-added
+    nl = None
+    try:
+        nl = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, 15)   # NETLINK_KOBJECT_UEVENT
+        nl.bind((0, 1)); nl.setblocking(False)
+    except OSError as e:
+        log('no uevent socket, using polling only:', e); nl = None
+
+    try:
+        for p in paths: grab(p)
+    except PermissionError as e:
+        log('no permission:', e); stop() if fds else sys.exit(77)
+    except OSError as e:
+        log('grab failed:', e); sys.exit(1)
+
+    last_scan = last_tick = time.time()
+    retry_until = 0.0          # after a uevent, rescan fast for a short while
+    while True:
+        try:
+            watch = list(fds) + ([nl] if nl else [])
+            timeout = 0.1 if time.time() < retry_until else 1.0
+            r, _, _ = select.select(watch, [], [], timeout)
+            for fd in r:
+                if fd is nl:
+                    try:
+                        while True:
+                            msg = nl.recv(8192)
+                            if b'SUBSYSTEM=input' in msg or b'/input/' in msg:
+                                retry_until = time.time() + 3.0
+                    except (BlockingIOError, InterruptedError):
+                        pass
+                    continue
+                try:
+                    data = os.read(fd, EVT.size * 64)
+                except BlockingIOError:
+                    continue
+                except OSError as e:                      # unplugged / re-enumerated / reset
+                    drop(fd); retry_until = time.time() + 3.0
+                    continue
+                if not data:                              # EOF: device gone
+                    drop(fd); retry_until = time.time() + 3.0
+                    continue
+                for off in range(0, len(data) - EVT.size + 1, EVT.size):
+                    _, _, etype, code, value = EVT.unpack_from(data, off)
+                    if etype != EV_KEY:
+                        continue
+                    if value == 0: pressed.discard(code)
+                    else: pressed.add(code)
+                    if value != 1 or st['unlocking']:     # only fresh presses count, not repeats
+                        continue
+                    if code in NEUTRAL:
+                        continue
+                    if code == SEQ[st['pos']]:
+                        st['pos'] += 1
+                        if st['pos'] == len(SEQ): st['unlocking'] = time.time()
+                    else:
+                        st['pos'] = 1 if code == SEQ[0] else 0
+            now = time.time()
+            if st['unlocking'] and (not pressed or now - st['unlocking'] > 2):
+                log('c-a-t typed, releasing keyboard')
+                for fd in list(fds): os.close(fd)
+                sys.exit(3)
+            gap = now - last_tick
+            last_tick = now
+            if gap > 5:                                   # the clock jumped: we slept
+                log('resumed after %.0fs, re-asserting grabs' % gap)
+                for fd in list(fds):
+                    try:
+                        fcntl.ioctl(fd, EVIOCGRAB, 0); fcntl.ioctl(fd, EVIOCGRAB, 1)
+                    except OSError:
+                        drop(fd)
+                retry_until = now + 5.0
+                pressed.clear(); st['pos'] = 0
+            if now - last_scan > (0.1 if now < retry_until else 2):
+                last_scan = now
+                sync()
+        except SystemExit:
+            raise
+        except Exception:
+            log('error, carrying on:\n' + traceback.format_exc())
+            time.sleep(0.2)
+
+main()

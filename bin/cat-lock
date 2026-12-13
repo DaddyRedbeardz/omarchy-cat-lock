@@ -1,0 +1,111 @@
+#!/bin/bash
+# cat-lock: lock the laptop's built-in keyboard so cats can't type.
+# Usage: cat-lock [toggle|on|off|status]
+# While locked, cat-lock-daemon exclusively grabs the built-in keyboard devices, so
+# no key reaches Hyprland. Touchpad, mice and external keyboards are untouched.
+# Unlock: click the cat in the top bar (or run cat-lock off), or type c-a-t.
+# Survives sleep/wake (the daemon re-grabs re-enumerated keyboards, and systemd restarts it
+# if it ever dies). No timer. The lock lives in a transient user service, so it never survives a
+# reboot or relogin; the state file also records the Hyprland session.
+set -u
+DIR="$HOME/.local/state/cat-lock"
+STATE="$DIR/state.json"
+HERE="$(dirname "$(readlink -f "$0")")"
+DAEMON="$HERE/cat-lock-daemon"
+UNIT=cat-lock-daemon
+mkdir -p "$DIR"
+
+sig() { printf '%s' "${HYPRLAND_INSTANCE_SIGNATURE:-}"; }
+# "activating" counts: that is the unit waiting to restart the daemon after a crash.
+running() {
+  case "$(systemctl --user show -p ActiveState --value "$UNIT.service" 2>/dev/null)" in
+    active|activating|reloading) return 0 ;; *) return 1 ;;
+  esac
+}
+
+is_locked() {
+  running && [[ -f $STATE ]] && jq -e --arg sig "$(sig)" '.locked == true and .sig == $sig' "$STATE" >/dev/null 2>&1
+}
+
+write_state() { # true|false
+  local tmp="$STATE.$$"
+  jq -n --argjson locked "$1" --arg sig "$(sig)" '{locked:$locked, sig:$sig}' > "$tmp" && mv -f "$tmp" "$STATE"
+}
+
+notify() { notify-send -a "Cat lock" -t 5000 "$1" "${2:-}" >/dev/null 2>&1 & }
+
+NOTICE_TITLE="Cat mode on: keyboard locked"
+NOTICE_BODY="Type c-a-t or click the cat icon to unlock the keyboard."
+NOTICE_MATCH="Cat mode on"     # matches this title and the older "Cat mode on 🐱"
+
+# One persistent notice (no timeout) while the lock is on. Omarchy's notification
+# server ignores CloseNotification from a sender whose notify-send has already
+# exited, so the notice is closed through the shell's own dismiss-by-title call.
+notice_count() { # how many "Cat mode on" cards are on screen
+  local n; n=$(timeout 2 omarchy-shell notifications count 2>/dev/null)
+  [[ $n =~ ^[0-9]+$ ]] || { echo "?"; return; }
+  timeout 2 jq -r --arg m "$NOTICE_MATCH" '[.[] | select((.summary // "") | contains($m))] | length' \
+    "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/notifications/live.json" 2>/dev/null || echo "?"
+}
+
+show_notice() {
+  # Already showing (e.g. called again) -> leave it alone, never post a second one.
+  local n; n=$(notice_count)
+  [[ $n =~ ^[1-9] ]] && return 0
+  notify-send -a "Cat lock" -t 0 -u critical "$NOTICE_TITLE" "$NOTICE_BODY" >/dev/null 2>&1
+  : > "$DIR/notice-shown"
+}
+
+close_notice() {
+  rm -f "$DIR/notice-id" "$DIR/notice-shown"
+  timeout 3 omarchy-shell -q notifications dismiss "$NOTICE_MATCH" >/dev/null 2>&1
+}
+
+do_on() {
+  is_locked && return 0
+  if ! "$DAEMON" --check >/dev/null 2>&1; then
+    notify "Cat lock can't start" "No permission to read the built-in keyboard (your user needs read access to /dev/input)"
+    write_state false; exit 77
+  fi
+  systemctl --user reset-failed "$UNIT.service" >/dev/null 2>&1
+  systemd-run --user --quiet --unit="$UNIT" --collect \
+    --setenv=HYPRLAND_INSTANCE_SIGNATURE="$(sig)" \
+    -p SuccessExitStatus=3 \
+    -p Restart=on-failure -p RestartSec=1 -p StartLimitIntervalSec=0 \
+    -p RestartPreventExitStatus=77 \
+    -p ExecStopPost="$HOME/.local/bin/cat-lock post-stop" \
+    "$DAEMON" || { systemctl --user stop "$UNIT.service" >/dev/null 2>&1; notify "Cat lock can't start"; write_state false; exit 1; }
+  sleep 0.3
+  if running; then
+    write_state true
+    show_notice
+  else
+    systemctl --user stop "$UNIT.service" >/dev/null 2>&1
+    write_state false; notify "Cat lock can't start"; exit 1
+  fi
+}
+
+do_off() {
+  write_state false          # icon flips first
+  systemctl --user stop "$UNIT.service" >/dev/null 2>&1
+  close_notice
+  notify "Cat lock off" "Keyboard is back on"
+}
+
+case "${1:-toggle}" in
+  on) do_on ;;
+  off) do_off ;;
+  toggle) if is_locked; then do_off; else do_on; fi ;;
+  status) if is_locked; then echo locked; else echo unlocked; fi ;;
+  post-stop) # ExecStopPost of the daemon. systemd also runs this before it restarts a
+    # crashed daemon; then the lock must stay on (state + notice kept).
+    if [[ ${SERVICE_RESULT:-success} != success && ${EXIT_STATUS:-} != 77 ]]; then
+      logger -t cat-lock "daemon failed (${SERVICE_RESULT:-?} ${EXIT_CODE:-?}/${EXIT_STATUS:-?}); systemd will restart it, lock stays on"
+      exit 0
+    fi
+    write_state false
+    close_notice
+    [[ ${EXIT_STATUS:-} == 3 ]] && notify "Cat lock off 🐱" "You typed c-a-t — keyboard is back on"
+    wait ;;
+  *) echo "usage: cat-lock [toggle|on|off|status]" >&2; exit 2 ;;
+esac

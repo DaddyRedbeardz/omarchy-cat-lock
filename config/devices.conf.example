@@ -1,0 +1,7 @@
+# ~/.config/omarchy-cat-lock/devices.conf  (optional)
+# One rule per line. Matches are case-insensitive regular expressions on the device name.
+# include = always lock this device    exclude = never lock this device
+# Run `cat-lock-daemon --list` to see device names and what was detected.
+#
+# include ^My Laptop Keyboard$
+# exclude bluetooth

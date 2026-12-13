@@ -1,0 +1,10 @@
+*.bak*
+*.new
+*~
+.DS_Store
+__pycache__/
+*.log
+# local state is never part of the project
+.local/
+state/
+state.json
